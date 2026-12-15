@@ -56,7 +56,7 @@ def pick_voice(pref, workdir):
 def synth(model, text, out, length_scale):
     if model:
         run(['piper', '--model', model, '--config', model + '.json', '--output_file', out,
-             '--length_scale', str(length_scale), '--sentence_silence', '0.15'],
+             '--length_scale', str(length_scale), '--sentence_silence', '0.1'],
             input=text.encode('utf-8'))
     else:  # fallback: espeak-ng Hindi
         run(['espeak-ng', '-v', 'hi', '-s', '150', '-w', out, text])
