@@ -1,29 +1,36 @@
 # Motivation Reel – @kamleshchopra7611
 
-**Videos** (1080×1920, 9:16, 39 sec, H.264):
-- `Motivation_Reel_kamleshchopra7611_Voiceover.mp4`: **final**. Hindi AI voiceover (Piper TTS, `hi_IN-pratham` voice), no music, AAC audio.
-- `Motivation_Reel_kamleshchopra7611_NoMusic.mp4`: no background music (silent audio track). Use this one for the voiceover.
-- `Motivation_Reel_kamleshchopra7611.mp4`: with synthesized background music.
+**Final video:** `Motivation_Reel_kamleshchopra7611_v3_Voiceover.mp4`. 1080×1920 (9:16), 39 sec, exactly 30 fps, H.264 + AAC. Pure black modern style, Hindi AI voiceover (Piper `hi_IN-pratham`), and captions synced to the voice.
 
-## Adding the voiceover
+| File | What it is |
+|---|---|
+| `..._v3_Voiceover.mp4` | **Final**: black modern design + voiceover |
+| `..._v3_NoAudio.mp4` | Same visuals, no audio (to add your own voice or music) |
+| `..._v2_Voiceover.mp4` | Previous cinematic version (orange light rays, bokeh, grain) |
+| `..._Voiceover.mp4`, `..._NoMusic.mp4`, `..._.mp4` | v1 (first version) |
 
-1. Record the "Voiceover line" column below on your phone, in one take (about 38 sec). Speak with energy and follow the timings.
-2. **CapCut / InShot:** import the NoMusic video, add your recording under Audio, line it up at 0:00, and export at 1080p.
-3. **Or here:** upload the recording (mp3/m4a/wav) to this chat and I'll merge it into the video with `record({ music: false, voice: <file> })`.
+## Design (v3)
+
+Style decisions come from the [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) skill database:
+- **Style:** Dark Mode (OLED). Pure `#000` background, a subtle dot grid, minimal glow, high-contrast white text.
+- **Colors:** energetic orange on black (`#EA580C` / `#F97316` / `#FB923C`), muted text `#A1A1AA`.
+- **Typography:** Outfit, from the "Geometric Modern" pairing. Bundled in `fonts/` under the SIL Open Font License (`fonts/OFL.txt`).
+- **Motion:** character stagger on headlines, back-out pops, ease-out on entry. No decorative infinite loops.
+- **Captions:** word-by-word karaoke with the active word in an orange box, timed to the voice lines.
 
 ## Script (voiceover timing)
 
-| Time | Scene | On-screen caption / voiceover line |
+| Time | Scene | Voiceover / captions |
 |---|---|---|
-| 0–3s | **HOOK – "RUKO!"** + 39-second timer | "Ruko! Agar tum give up karne wale ho, toh ye video tumhare liye hai." |
-| 3–7s | Log Kya Kahenge? (comments get crossed out, "IGNORE KARO" stamp) | "Log kahenge — tumse nahi hoga. Unki baaton pe mat ruko, kaam ko bolne do." |
-| 7–11.4s | 1% Daily Rule (1.00x → 37.8x counter + graph) | "Roz sirf 1% better bano — saal ke end mein 37 guna aage." |
-| 11.4–15.6s | Motivation vs Discipline (battery + 7-day streak) | "Motivation aata-jaata hai, discipline roz kaam aata hai." |
-| 15.6–19.8s | Fail Hona = Seekhna (staircase: Fail → Seekho → Phir Try → JEET) | "Har failure ek seedhi hai — girna haar nahi, rukna haar hai." |
-| 19.8–24s | Comparison Band Karo (Chapter 1 vs Chapter 20) | "Apne Chapter 1 ko kisi ke Chapter 20 se mat milao. Bas kal se behtar bano." |
-| 24–28.2s | Aaj Se Shuru Karo (KAL ❌ → AAJ, 3 steps) | "Kal nahi — aaj se. Goal likho, phone side, pehla step lo." |
-| 28.2–32.2s | Quote (music break) | "Sapne woh nahi jo neend mein aayein, sapne woh hain jo neend na aane de." – Dr. A.P.J. Abdul Kalam |
-| 32.2–36.8s | CTA (Follow + comment "YES") | "Agar haan, toh comment karo YES, aur follow karo roz ki motivation ke liye." |
+| 0–3s | **HOOK – "RUKO!"** glitch slam + 39-second timer | "Ruko! Give up karne wale ho? Toh ye video tumhare liye hai." |
+| 3–7s | Log Kya Kahenge? (comments struck out, "IGNORE KARO" stamp) | "Log kahenge, tumse nahi hoga. Mat ruko, kaam ko bolne do." |
+| 7–11.4s | 1% Daily Rule (1.00x → 37.8x counter + graph) | "Roz sirf 1% better bano, saal ke end mein 37 guna aage." |
+| 11.4–15.6s | Motivation vs Discipline (battery cells + 7-day streak) | "Motivation aata-jaata hai, discipline roz kaam aata hai." |
+| 15.6–19.8s | Fail Hona = Seekhna (3D stairs → trophy + confetti) | "Har failure ek seedhi hai. Girna haar nahi, rukna haar hai." |
+| 19.8–24s | Comparison Band Karo (Chapter 1 vs Chapter 20) | "Apna Chapter 1, kisi ke Chapter 20 se mat milao. Kal se behtar bano." |
+| 24–28.2s | Aaj Se Shuru Karo ("KAL" shatters → "AAJ", 3 steps) | "Kal nahi, aaj se. Goal likho, aur pehla step lo." |
+| 28.2–32.2s | Quote, words appear in sync with the voice | "Sapne woh nahi jo neend mein aayein, sapne woh hain jo neend na aane de." – Dr. A.P.J. Abdul Kalam |
+| 32.2–36.8s | CTA (Follow tap, comment "YES", Like/Share/Save) | "Agar ye video tumhare liye tha, toh comment karo YES, aur follow karo, roz ki motivation ke liye." |
 | 36.8–39s | End card – Kamlesh Chopra, @kamleshchopra7611 | — |
 
 ## Post caption
@@ -40,11 +47,8 @@ Follow @kamleshchopra7611 for daily motivation 💪
 #motivation #motivationalquotes #hindimotivation #successmindset #discipline #selfimprovement #reelsindia #trendingreels #viralreels #kamleshchopra7611
 ```
 
-## How to edit / re-render
+## Editing and re-rendering
 
-- All text, timings and brand details are in `reel.js` (`BRAND` at the top; each scene is an `S(duration, draw)` block).
-- Open `index.html` in Chrome and call `record()` in the console to render it again. That gives a fragmented MP4. Run `python3 remux.py input.mp4 output.mp4` to turn it into a standard MP4 with the correct duration.
-
-## Regenerating the AI voiceover
-
-The voiceover text (Devanagari, so the Hindi voice pronounces it correctly) and the timings are in `voiceover/lines.json`. If you edit and push that file to this branch, the GitHub Action `.github/workflows/voiceover-reel.yml` builds the voice again with Piper and commits a new `_Voiceover.mp4`. To use a different voice, put `rohan` (male) or `priyamvada` (female) first in `voice_preference`.
+1. All visuals, text and brand details are in `reel.js` (`BRAND` and `C` color tokens at the top; each scene is an `S(duration, draw)` block; captions are in `VO`).
+2. Open `index.html` in Chrome, `await fontReady`, then `await renderVideo()`. It encodes every frame at exactly 30 fps and returns a packed H.264 Blob. Save it, then run `python3 mux_h264.py packed.bin output_NoAudio.mp4`.
+3. Voiceover: the text (Devanagari, so the Hindi voice pronounces it correctly) and the timings are in `voiceover/lines.json`, which also sets the input video and output name. Pushing a change to it triggers `.github/workflows/voiceover-reel.yml`, which builds the voice with Piper TTS and commits the new `_Voiceover.mp4`. For a different voice, put `rohan` or `priyamvada` first in `voice_preference`. If you change a voice line, update the matching line in `VO` in `reel.js` so the captions stay in sync.
