@@ -4,12 +4,17 @@
 <meta charset="utf-8">
 <title>Motivation Reel - @kamleshchopra7611</title>
 <style>
+  @font-face { font-family: "Outfit"; src: url("fonts/Outfit-Variable.ttf") format("truetype"); font-weight: 100 900; }
   html, body { margin: 0; background: #000; }
   canvas { display: block; }
 </style>
 </head>
 <body>
 <canvas id="c" width="1080" height="1920"></canvas>
-<script src="reel.js"></script>
+<script>
+  // load the bundled font before the first frame is drawn
+  window.fontReady = Promise.all([300, 500, 600, 700, 800, 900].map(w => document.fonts.load(`${w} 40px Outfit`)))
+    .then(() => { const s = document.createElement('script'); s.src = 'reel.js'; document.body.appendChild(s); return new Promise(r => s.onload = r); });
+</script>
 </body>
 </html>

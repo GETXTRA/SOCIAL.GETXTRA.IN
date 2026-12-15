@@ -6,10 +6,15 @@
 const W = 1080, H = 1920, FPS = 30;
 const cv = document.getElementById('c');
 const g = cv.getContext('2d');
+// modern style: keep glows minimal - every shadowBlur is scaled down
+const GLOW = 0.4;
+{ const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur');
+  Object.defineProperty(g, 'shadowBlur', { set(v) { d.set.call(g, v * GLOW); }, get() { return d.get.call(g) / GLOW; } }); }
 
 const BRAND = { name: 'Kamlesh', surname: 'Chopra', handle: '@kamleshchopra7611', initials: 'KC' };
-const C = { orange: '#FF6A13', amber: '#FF9C1F', gold: '#FFC23D', red: '#FF3B3B', cream: '#FFF3E2', grey: '#9A9AAB', dim: '#5E5E6E', hl: '#FFB341' };
-const FONT = '"Poppins","Montserrat","Segoe UI","Helvetica Neue",Arial,sans-serif';
+// tokens from UI UX Pro Max: Dark Mode (OLED) + energetic orange on black, text contrast >= 4.5:1
+const C = { orange: '#F97316', amber: '#FB923C', gold: '#FDBA74', red: '#EF4444', cream: '#F4F4F5', grey: '#A1A1AA', dim: '#8B8B96', hl: '#FB923C' };
+const FONT = '"Outfit","Poppins","Segoe UI",Arial,sans-serif';
 
 // ---------- math ----------
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -31,7 +36,7 @@ function fitFont(s, maxW, sz, wt = 800) { font(sz, wt); const w = g.measureText(
 function circle(x, y, r) { g.beginPath(); g.arc(x, y, r, 0, TAU); }
 function vgrad(y0, y1, stops) { const gr = g.createLinearGradient(0, y0, 0, y1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; }
 function hgrad(x0, x1, stops) { const gr = g.createLinearGradient(x0, 0, x1, 0); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; }
-const FIRE = ['#FF4A1C', '#FF9C1F'];
+const FIRE = ['#EA580C', '#F97316'];
 
 function softDot(x, y, r, rgba) {
   const gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -50,18 +55,12 @@ function shineText(s, x, y, p, w) {
 // glass card
 function glass(x, y, w, h, r = 32, o = {}) {
   g.save();
-  g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 50; g.shadowOffsetY = 18;
-  rr(x, y, w, h, r); g.fillStyle = 'rgba(13,13,19,0.84)'; g.fill();
-  g.shadowColor = 'transparent';
-  const gr = g.createLinearGradient(x, y, x + w * 0.7, y + h);
-  gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.03)'); gr.addColorStop(1, 'rgba(255,255,255,0.015)');
-  g.fillStyle = gr; g.fill();
+  rr(x, y, w, h, r); g.fillStyle = '#0D0D0F'; g.fill();
+  g.fillStyle = vgrad(y, y + h, ['rgba(255,255,255,0.045)', 'rgba(255,255,255,0.01)']); g.fill();
   if (o.tint) { g.fillStyle = o.tint; g.fill(); }
   const glow = o.glow || 0;
-  const bd = g.createLinearGradient(x, y, x + w, y + h);
-  bd.addColorStop(0, `rgba(255,170,80,${0.45 + 0.5 * glow})`); bd.addColorStop(0.4, 'rgba(255,255,255,0.09)'); bd.addColorStop(1, `rgba(255,90,30,${0.2 + 0.6 * glow})`);
-  g.strokeStyle = bd; g.lineWidth = 2.5; g.stroke();
-  if (glow > 0) { g.shadowColor = `rgba(255,110,30,${0.85 * glow})`; g.shadowBlur = 45 * glow; g.strokeStyle = `rgba(255,140,50,${0.75 * glow})`; g.lineWidth = 3; g.stroke(); g.shadowBlur = 0; }
+  g.strokeStyle = 'rgba(255,255,255,0.11)'; g.lineWidth = 2; g.stroke();
+  if (glow > 0) { g.shadowColor = `rgba(255,106,19,${0.6 * glow})`; g.shadowBlur = 30 * glow; g.strokeStyle = `rgba(255,122,40,${0.9 * glow})`; g.lineWidth = 2.5; g.stroke(); g.shadowBlur = 0; }
   if (o.conic != null) {
     const cg = g.createConicGradient(o.conic, x + w / 2, y + h / 2);
     cg.addColorStop(0, 'rgba(255,106,19,0)'); cg.addColorStop(0.15, 'rgba(255,194,61,1)'); cg.addColorStop(0.3, 'rgba(255,106,19,0)');
@@ -70,7 +69,7 @@ function glass(x, y, w, h, r = 32, o = {}) {
   }
   // top gloss + shine
   rr(x, y, w, h, r); g.clip();
-  g.fillStyle = vgrad(y, y + 70, ['rgba(255,255,255,0.09)', 'rgba(255,255,255,0)']); g.fillRect(x, y, w, 70);
+  g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(x + r, y, w - 2 * r, 1.5);
   if (o.shine > 0 && o.shine < 1) {
     const sx = x - 300 + o.shine * (w + 600);
     g.translate(sx, y + h / 2); g.rotate(0.35);
@@ -196,6 +195,7 @@ function star(x, y, r, color) {
 
 // light rays fanning from a point
 function raysBurst(cx, cy, n, len, rot, alpha, rgb, width = 0.45) {
+  return; // modern style (v3): decorative light rays disabled
   if (alpha <= 0) return;
   g.save(); g.globalCompositeOperation = 'lighter';
   const gr = g.createRadialGradient(cx, cy, 0, cx, cy, len);
@@ -244,59 +244,15 @@ function confetti(cx, cy, lt, t0, n, seed) {
 }
 
 // ---------- background ----------
-const EMBERS = [...Array(55)].map((_, i) => ({ x: rnd(i) * W, sp: 50 + rnd(i + 100) * 120, ph: rnd(i + 200) * H, s: 1.5 + rnd(i + 300) * 3.5, a: 0.3 + 0.6 * rnd(i + 400), w: rnd(i + 500) * 6 }));
-const BOKEH = [...Array(16)].map((_, i) => ({ x: rnd(i + 11) * W, y: rnd(i + 37) * H, r: 50 + rnd(i + 59) * 120, sp: 0.15 + rnd(i + 71) * 0.4, ph: rnd(i + 83) * TAU,
-  c: ['123,60,255', '255,130,40', '255,200,90'][i % 3], a: 0.05 + rnd(i + 97) * 0.09 }));
-
-function blob(x, y, r, c) {
-  const gr = g.createRadialGradient(x, y, 0, x, y, r);
-  gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, W, H);
-}
-
+// v3 modern: pure black + subtle moving dot grid
 function bg(t) {
-  g.fillStyle = vgrad(0, H, ['#140806', '#060608', '#0c0616']); g.fillRect(0, 0, W, H);
-  blob(W * 0.18 + Math.sin(t * 0.4) * 140, H * 0.15 + Math.cos(t * 0.3) * 90, 1000, 'rgba(255,80,20,0.42)');
-  blob(W * 0.9 + Math.cos(t * 0.33) * 110, H * 0.85 + Math.sin(t * 0.27) * 130, 1100, 'rgba(110,40,210,0.34)');
-  blob(W * 0.5 + Math.sin(t * 0.21) * 80, H * 0.5 + Math.sin(t * 0.5) * 70, 760, 'rgba(255,170,40,0.08)');
-  // god rays from top-left
-  g.save(); g.globalCompositeOperation = 'lighter';
-  const src = [W * 0.12, -220];
-  const gr = g.createRadialGradient(src[0], src[1], 0, src[0], src[1], 2300);
-  gr.addColorStop(0, 'rgba(255,150,70,0.11)'); gr.addColorStop(1, 'rgba(255,150,70,0)');
-  g.fillStyle = gr; g.beginPath();
-  for (let i = 0; i < 7; i++) {
-    const a = 0.55 + i * 0.16 + Math.sin(t * 0.2 + i) * 0.03, w = 0.035 + 0.03 * rnd(i + 5);
-    g.moveTo(src[0], src[1]); g.lineTo(src[0] + Math.cos(a - w) * 2400, src[1] + Math.sin(a - w) * 2400); g.lineTo(src[0] + Math.cos(a + w) * 2400, src[1] + Math.sin(a + w) * 2400); g.closePath();
-  }
-  g.fill();
-  // bokeh
-  for (const b of BOKEH) {
-    const x = b.x + Math.sin(t * b.sp + b.ph) * 70;
-    const y = ((b.y - t * 40 * b.sp) % H + H) % H;
-    softDot(x, y, b.r, `rgba(${b.c},${b.a * (0.7 + 0.3 * Math.sin(t * 1.3 + b.ph))})`);
-  }
-  // embers with streaks
-  g.lineCap = 'round';
-  for (const e of EMBERS) {
-    const y = H + 40 - ((t * e.sp + e.ph) % (H + 80));
-    const x = e.x + Math.sin(t * 1.3 + e.w) * 20;
-    const fade = clamp(y / (H * 0.55));
-    g.strokeStyle = `rgba(255,${140 + Math.floor(e.w * 15)},60,${e.a * fade})`; g.lineWidth = e.s;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(t * 1.3 + e.w) * 4, y + e.sp * 0.08); g.stroke();
-  }
-  g.restore();
-}
-
-// grain textures (generated once)
-const GRAIN = [];
-function makeGrain() {
-  for (let k = 0; k < 4; k++) {
-    const c = document.createElement('canvas'); c.width = 540; c.height = 960;
-    const x = c.getContext('2d'); const id = x.createImageData(540, 960);
-    for (let i = 0; i < id.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 120; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
-    x.putImageData(id, 0, 0); GRAIN.push(c);
-  }
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const step = 54, off = (t * 14) % step;
+  g.fillStyle = 'rgba(255,255,255,0.075)';
+  for (let y = -step + off; y < H; y += step) for (let x = 27; x < W; x += step) g.fillRect(x - 1.5, y - 1.5, 3, 3);
+  g.fillStyle = vgrad(0, 520, ['rgba(0,0,0,1)', 'rgba(0,0,0,0)']); g.fillRect(0, 0, W, 520);
+  g.fillStyle = vgrad(H - 520, H, ['rgba(0,0,0,0)', 'rgba(0,0,0,1)']); g.fillRect(0, H - 520, W, 520);
+  softDot(W / 2, 860, 760, 'rgba(255,106,19,0.06)');
 }
 
 // ---------- shared UI ----------
@@ -314,8 +270,8 @@ function title(s, lt, y = 285) {
       const p = eo(prog(lt, 0.018 * i, 0.018 * i + 0.38));
       if (p > 0 && ch !== ' ') {
         g.save(); g.globalAlpha *= p;
-        if (pass === 0) { g.shadowColor = 'rgba(255,110,30,0.65)'; g.shadowBlur = 34; g.fillStyle = 'rgba(255,140,60,0.35)'; }
-        else g.fillStyle = fill;
+        if (pass === 0) { g.restore(); x += cw; continue; } // modern: no glow under titles
+        g.fillStyle = '#FFFFFF';
         g.fillText(ch, x, y + (1 - p) * 70);
         g.restore();
       }
@@ -342,8 +298,6 @@ function pill(s, lt, y = 410, delay = 0.28) {
     g.fillStyle = hgrad(sx - 70, sx + 70, ['rgba(255,255,255,0)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']); g.fillRect(-w / 2, -h / 2, w, h);
     g.restore();
   }
-  const pulse = 0.5 + 0.5 * Math.sin(lt * 7);
-  g.fillStyle = `rgba(255,255,255,${0.35 * (1 - pulse)})`; circle(-w / 2 + 36, 0, 7 + 9 * pulse); g.fill();
   g.fillStyle = '#fff'; circle(-w / 2 + 36, 0, 7); g.fill();
   txt(s, 16, 3, 40, '#fff', 800);
   g.restore();
@@ -444,10 +398,6 @@ S(3.0, lt => {
   for (const t0 of [0.02, 0.17]) {
     const k = prog(lt, t0, t0 + 0.75);
     if (k > 0 && k < 1) { g.save(); g.strokeStyle = `rgba(255,170,80,${(1 - k) * 0.8})`; g.lineWidth = 34 * (1 - k) + 2; circle(W / 2, cy, 120 + eo(k) * 820); g.stroke(); g.restore(); }
-  }
-  for (let i = 0; i < 3; i++) {
-    const k = (lt * 0.8 + i / 3) % 1;
-    g.save(); g.strokeStyle = `rgba(255,110,30,${0.35 * (1 - k)})`; g.lineWidth = 4; circle(W / 2, cy, 200 + k * 380); g.stroke(); g.restore();
   }
   burst(W / 2, cy, lt, 0.03, 50, 7, { speed: [700, 1700], life: 1.3, grav: 900, len: 0.04, col: '255,190,90', w: 5 });
   // RUKO slam + RGB split + glitch slices
@@ -905,8 +855,8 @@ S(4.6, lt => {
   if (p > 0) {
     const x = 90, y = 520, w = 900, h = 340;
     g.save(); g.globalAlpha *= p; g.translate(0, (1 - p) * 60);
-    glass(x, y, w, h, 32, { conic: lt * 1.8 });
-    avatar(x + 125, y + 125, 74, BRAND.initials, '#FF4A1C', '#FFB02E', lt * 2);
+    glass(x, y, w, h, 32, { glow: 0.6 });
+    avatar(x + 125, y + 125, 74, BRAND.initials, '#EA580C', '#FB923C', -Math.PI / 2);
     txt(BRAND.handle.slice(1), x + 238, y + 95, 46, '#fff', 800, 'left');
     txt('Daily Motivation | Mindset | Growth', x + 238, y + 150, 30, C.grey, 600, 'left');
     const followed = lt > 1.35;
@@ -918,7 +868,7 @@ S(4.6, lt => {
       g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 2; g.stroke();
       check(-100, 0, 21, prog(lt, 1.35, 1.65)); txt('Following', 24, 3, 38, '#fff', 700);
     } else {
-      g.fillStyle = hgrad(-bw / 2, bw / 2, FIRE); g.shadowColor = 'rgba(255,90,20,0.8)'; g.shadowBlur = 28 + 14 * Math.sin(lt * 8);
+      g.fillStyle = hgrad(-bw / 2, bw / 2, FIRE); g.shadowColor = 'rgba(255,90,20,0.8)'; g.shadowBlur = 28;
       rr(-bw / 2, -bh / 2, bw, bh, bh / 2); g.fill(); g.shadowBlur = 0;
       txt('Follow', 0, 3, 40, '#fff', 900);
     }
@@ -985,9 +935,8 @@ S(2.2, lt => {
   raysBurst(W / 2, 740, 20, 900, lt * 0.35, 0.2 * eo(prog(lt, 0, 0.5)), '255,150,60');
   g.save(); g.translate(W / 2, 740); g.scale(p, p);
   g.shadowColor = 'rgba(255,120,30,0.9)'; g.shadowBlur = 70;
-  avatar(0, 0, 165, BRAND.initials, '#FF4A1C', '#FFB02E', lt * 2.2);
+  avatar(0, 0, 165, BRAND.initials, '#EA580C', '#FB923C', -Math.PI / 2);
   g.shadowBlur = 0;
-  const pr = (lt * 0.9) % 1; g.strokeStyle = `rgba(255,194,61,${0.6 * (1 - pr)})`; g.lineWidth = 3; circle(0, 0, 200 + pr * 90); g.stroke();
   g.restore();
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * TAU + lt * 0.4, d = 270 + rnd(i) * 90;
@@ -1005,7 +954,7 @@ S(2.2, lt => {
   const b = eback(prog(lt, 0.55, 0.95));
   if (b > 0) {
     font(42, 800); const s = 'Follow for Daily Motivation', tw = g.measureText(s).width;
-    g.save(); g.translate(W / 2, 1290); g.scale(b * (1 + 0.03 * Math.sin(lt * 8)), b * (1 + 0.03 * Math.sin(lt * 8)));
+    g.save(); g.translate(W / 2, 1290); g.scale(b, b);
     g.fillStyle = hgrad(-tw / 2, tw / 2, FIRE); g.shadowColor = 'rgba(255,90,20,0.8)'; g.shadowBlur = 36;
     rr(-tw / 2 - 55, -50, tw + 110, 100, 50); g.fill(); g.shadowBlur = 0;
     g.fillStyle = vgrad(-50, 50, ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0)']); g.fill();
@@ -1020,17 +969,6 @@ for (const s of SCENES) { s.start = acc; acc += s.dur; }
 const TOTAL = acc;
 
 function overlays(t, frame, si) {
-  // light leaks at cuts
-  for (let i = 1; i < SCENES.length; i++) {
-    const d = t - SCENES[i].start;
-    if (Math.abs(d) < 0.35) {
-      const k = 1 - Math.abs(d) / 0.35, x = lerp(-250, W + 250, (d + 0.35) / 0.7);
-      g.save(); g.globalCompositeOperation = 'lighter';
-      softDot(x, H * 0.38, 1000, `rgba(255,120,40,${0.42 * k})`);
-      softDot(x, H * 0.38, 380, `rgba(255,230,190,${0.3 * k})`);
-      g.restore();
-    }
-  }
   // letterbox for the quote
   const q = SCENES[7];
   if (si === 7) {
@@ -1040,11 +978,6 @@ function overlays(t, frame, si) {
   const v = g.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.78);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)');
   g.fillStyle = v; g.fillRect(0, 0, W, H);
-  if (GRAIN.length) {
-    g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.09;
-    g.drawImage(GRAIN[frame % GRAIN.length], -Math.floor(rnd(frame) * 40), -Math.floor(rnd(frame + 1) * 40), W + 40, H + 40);
-    g.restore();
-  }
   // progress bar
   const pw = W * t / TOTAL;
   g.fillStyle = hgrad(0, W, ['#FF4A1C', C.gold]); g.fillRect(0, 0, pw, 10);
@@ -1052,7 +985,7 @@ function overlays(t, frame, si) {
 }
 
 function render(t, frame = 0) {
-  if (!RUKO) { prebake(); makeGrain(); }
+  if (!RUKO) prebake();
   t = clamp(t, 0, TOTAL - 1e-4);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.save();
