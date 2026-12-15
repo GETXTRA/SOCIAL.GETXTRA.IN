@@ -1,6 +1,7 @@
 # Motivation Reel – @kamleshchopra7611
 
 **Videos** (1080×1920, 9:16, 39 sec, H.264):
+- `Motivation_Reel_kamleshchopra7611_Voiceover.mp4`: **final**. Hindi AI voiceover (Piper TTS, `hi_IN-pratham` voice), no music, AAC audio.
 - `Motivation_Reel_kamleshchopra7611_NoMusic.mp4`: no background music (silent audio track). Use this one for the voiceover.
 - `Motivation_Reel_kamleshchopra7611.mp4`: with synthesized background music.
 
@@ -43,3 +44,7 @@ Follow @kamleshchopra7611 for daily motivation 💪
 
 - All text, timings and brand details are in `reel.js` (`BRAND` at the top; each scene is an `S(duration, draw)` block).
 - Open `index.html` in Chrome and call `record()` in the console to render it again. That gives a fragmented MP4. Run `python3 remux.py input.mp4 output.mp4` to turn it into a standard MP4 with the correct duration.
+
+## Regenerating the AI voiceover
+
+The voiceover text (Devanagari, so the Hindi voice pronounces it correctly) and the timings are in `voiceover/lines.json`. If you edit and push that file to this branch, the GitHub Action `.github/workflows/voiceover-reel.yml` builds the voice again with Piper and commits a new `_Voiceover.mp4`. To use a different voice, put `rohan` (male) or `priyamvada` (female) first in `voice_preference`.
