@@ -1,6 +1,14 @@
 # Motivation Reel – @kamleshchopra7611
 
-**Final video:** `Motivation_Reel_kamleshchopra7611.mp4`. 1080×1920 (9:16), 39 sec, H.264 video with built-in background music (Opus audio).
+**Videos** (1080×1920, 9:16, 39 sec, H.264):
+- `Motivation_Reel_kamleshchopra7611_NoMusic.mp4`: no background music (silent audio track). Use this one for the voiceover.
+- `Motivation_Reel_kamleshchopra7611.mp4`: with synthesized background music.
+
+## Adding the voiceover
+
+1. Record the "Voiceover line" column below on your phone, in one take (about 38 sec). Speak with energy and follow the timings.
+2. **CapCut / InShot:** import the NoMusic video, add your recording under Audio, line it up at 0:00, and export at 1080p.
+3. **Or here:** upload the recording (mp3/m4a/wav) to this chat and I'll merge it into the video with `record({ music: false, voice: <file> })`.
 
 ## Script (voiceover timing)
 

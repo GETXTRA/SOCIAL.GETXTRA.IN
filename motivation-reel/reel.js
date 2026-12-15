@@ -728,8 +728,19 @@ async function record(opts = {}) {
   const chunks = [];
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   render(0);
+  // opts.music: synthesized background music (default true)
+  // opts.voice: ArrayBuffer of a voiceover audio file (mp3/m4a/wav/ogg), starts at 0s
+  const voiceBuf = opts.voice ? await ac.decodeAudioData(opts.voice.slice(0)) : null;
   const T0 = ac.currentTime + 0.25;
-  buildAudio(ac, dest, T0);
+  // keep a continuous (silent) audio signal so MediaRecorder never stalls on an idle audio track
+  const keep = ac.createConstantSource(); keep.offset.value = 0; keep.connect(dest); keep.start();
+  if (opts.music !== false) buildAudio(ac, dest, T0);
+  if (voiceBuf) {
+    const buf = voiceBuf;
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const vg = ac.createGain(); vg.gain.value = opts.voiceGain || 1;
+    src.connect(vg); vg.connect(dest); src.start(T0);
+  }
   rec.start(1000);
   let frames = 0, slow = 0;
   await new Promise(res => {
