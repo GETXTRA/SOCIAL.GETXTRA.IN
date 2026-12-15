@@ -34,13 +34,13 @@ jobs:
         with:
           name: voiceover-reel
           path: |
-            motivation-reel/Motivation_Reel_kamleshchopra7611_Voiceover.mp4
+            motivation-reel/*_Voiceover.mp4
             motivation-reel/voiceover/voiceover.wav
 
       - name: Commit result to branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add motivation-reel/Motivation_Reel_kamleshchopra7611_Voiceover.mp4 motivation-reel/voiceover/voiceover.wav
+          git add motivation-reel/*_Voiceover.mp4 motivation-reel/voiceover/voiceover.wav
           git commit -m "Add Hindi voiceover reel (generated)" || echo "nothing to commit"
           git push
