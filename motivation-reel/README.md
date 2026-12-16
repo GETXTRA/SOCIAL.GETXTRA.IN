@@ -1,13 +1,21 @@
 # Motivation Reel – @kamleshchopra7611
 
-**Final video:** `Motivation_Reel_kamleshchopra7611_v3_Voiceover.mp4`. 1080×1920 (9:16), 39 sec, exactly 30 fps, H.264 + AAC. Pure black modern style, Hindi AI voiceover (Piper `hi_IN-pratham`), and captions synced to the voice.
+**Final video:** `Motivation_Reel_kamleshchopra7611_v4_3D_Voiceover.mp4`. 1080×1920 (9:16), 39 sec, exactly 30 fps, H.264 + AAC. Full 3D (Three.js) on a pure black background, Hindi AI voiceover (Piper `hi_IN-pratham`), and captions synced to the voice.
 
 | File | What it is |
 |---|---|
-| `..._v3_Voiceover.mp4` | **Final**: black modern design + voiceover |
+| `..._v4_3D_Voiceover.mp4` | **Final**: full 3D version + voiceover |
+| `..._v4_3D_NoAudio.mp4` | Same 3D visuals, no audio |
+| `..._v3_Voiceover.mp4` | Previous 2D black modern design + voiceover |
 | `..._v3_NoAudio.mp4` | Same visuals, no audio (to add your own voice or music) |
 | `..._v2_Voiceover.mp4` | Previous cinematic version (orange light rays, bokeh, grain) |
 | `..._Voiceover.mp4`, `..._NoMusic.mp4`, `..._.mp4` | v1 (first version) |
+
+## 3D version (v4)
+
+Source is in `v4/` (`reel3d.js`, bundled Three.js r187 in `v4/lib`, MIT license). Every scene is real 3D: extruded metallic text in Bebas Neue (`fonts/`, OFL), 3D batteries, a bar chart, stairs with a lathe-turned trophy and confetti, 3D books with an X, KAL shattering into shards, extruded Like/Share/Save icons, and a spinning gold KC coin. A moving camera, fog, floor grid, floating dust and a light bloom finish it off. Captions are a 2D overlay synced to the voice.
+
+Render: serve the `motivation-reel/` folder over **https** (WebCodecs needs a secure context), open `v4/index.html`, `await ready`, then run `renderVideo({from, to})` in chunks, since software WebGL takes about 0.27 s per frame. Join the chunks with `python3 join_packed.py all.bin c0.bin c1.bin ...` and convert with `python3 mux_h264.py all.bin out.mp4`.
 
 ## Design (v3)
 
