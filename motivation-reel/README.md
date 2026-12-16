@@ -1,15 +1,22 @@
 # Motivation Reel – @kamleshchopra7611
 
-**Final video:** `Motivation_Reel_kamleshchopra7611_v4_3D_Voiceover.mp4`. 1080×1920 (9:16), 39 sec, exactly 30 fps, H.264 + AAC. Full 3D (Three.js) on a pure black background, Hindi AI voiceover (Piper `hi_IN-pratham`), and captions synced to the voice.
+**Final video:** `Motivation_Reel_kamleshchopra7611_v5_Chalkboard_Voiceover.mp4`. 1080×1920 (9:16), 39 sec, 30 fps, H.264 + AAC. Chalkboard style picked from the 5 demos in `demos/`, with Hindi AI voiceover (Piper `hi_IN-pratham`) and captions synced to the voice.
 
 | File | What it is |
 |---|---|
-| `..._v4_3D_Voiceover.mp4` | **Final**: full 3D version + voiceover |
+| `..._v5_Chalkboard_Voiceover.mp4` | **Final**: chalkboard version + voiceover |
+| `..._v5_Chalkboard_NoAudio.mp4` | Same chalkboard visuals, no audio |
+| `demos/Demo_1..5_*.mp4` | 10-second style demos (Kinetic, Neon, Luxury Gold, Brutal Pop, Chalkboard) |
+| `..._v4_3D_Voiceover.mp4` | Previous full 3D version + voiceover |
 | `..._v4_3D_NoAudio.mp4` | Same 3D visuals, no audio |
 | `..._v3_Voiceover.mp4` | Previous 2D black modern design + voiceover |
 | `..._v3_NoAudio.mp4` | Same visuals, no audio (to add your own voice or music) |
 | `..._v2_Voiceover.mp4` | Previous cinematic version (orange light rays, bokeh, grain) |
 | `..._Voiceover.mp4`, `..._NoMusic.mp4`, `..._.mp4` | v1 (first version) |
+
+## Chalkboard version (v5)
+
+Source: `chalk/chalk.js` (open `chalk/index.html` over https, `await ready`, then `renderVideo()`, then run `mux_h264.py`). The look: a textured blackboard with a wooden frame and chalk tray, every line and word drawn with a speckled chalk texture, a moving chalk stick that drops dust while writing, hand-drawn doodles in each scene (a clock, speech bubbles, a growth graph, hatched batteries, a stick figure climbing stairs to a trophy, books, a KAL scribble with AAJ circled, a heart, a share and a bookmark), a duster wiping the board between scenes, and word-by-word chalk captions underlined in sync with the voice. Fonts: Permanent Marker (Apache 2.0) and Caveat (OFL), in `fonts/`.
 
 ## 3D version (v4)
 
