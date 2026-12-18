@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Installer;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 
@@ -15,7 +16,7 @@ require __DIR__.'/../vendor/autoload.php';
 
 // First run on a fresh upload: create .env with a random APP_KEY so the
 // web installer can start without SSH access (shared hosting / cPanel).
-App\Support\Installer::bootstrapEnvironment(dirname(__DIR__));
+Installer::bootstrapEnvironment(dirname(__DIR__));
 
 // Bootstrap Laravel and handle the request...
 /** @var Application $app */

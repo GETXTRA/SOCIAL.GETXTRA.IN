@@ -12,6 +12,7 @@ use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\Settings;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\WorkspaceController;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -59,7 +60,7 @@ Route::post('locale', LocaleController::class)->name('locale');
 // Meta "Data Deletion Request Callback" URL (configure in the Meta App dashboard).
 Route::post('meta/data-deletion', MetaDataDeletionController::class)
     ->middleware('throttle:webhooks')
-    ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+    ->withoutMiddleware(ValidateCsrfToken::class)
     ->name('meta.data-deletion');
 
 /*

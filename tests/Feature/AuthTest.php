@@ -6,9 +6,9 @@ use App\Models\Plan;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Settings;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Tests\TestCase;
 
 class AuthTest extends TestCase

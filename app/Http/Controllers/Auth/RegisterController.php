@@ -36,7 +36,7 @@ class RegisterController extends Controller
             'terms' => ['accepted'],
         ]);
 
-        $user = DB::transaction(function () use ($data, $request, $createWorkspace) {
+        $user = DB::transaction(function () use ($data, $createWorkspace) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => strtolower($data['email']),

@@ -51,7 +51,7 @@ jobs:
           coverage: none
 
       - name: Install Composer dependencies
-        run: composer update --no-interaction --prefer-dist --no-progress
+        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Prepare environment
         run: cp .env.example .env
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
