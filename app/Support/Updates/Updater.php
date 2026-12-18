@@ -43,6 +43,12 @@ class Updater
     /** Files a package must contain to be considered a valid SocialXTRA build. */
     public const REQUIRED_FILES = ['artisan', 'composer.json', 'config/socialxtra.php', 'public/index.php', 'vendor/autoload.php'];
 
+    /** File list shipped in every package; used to remove files deleted between versions. */
+    public const MANIFEST = '.release-manifest';
+
+    /** Folders that belong entirely to the application and may be cleaned up. */
+    public const MANAGED_DIRS = ['app', 'bootstrap', 'config', 'database/factories', 'database/migrations', 'database/seeders', 'lang', 'public/build', 'resources', 'routes'];
+
     private const MAX_UNPACKED_BYTES = 750 * 1024 * 1024;
 
     private const KEEP_BACKUPS = 3;
@@ -196,6 +202,8 @@ class Updater
     {
         $version = $this->pendingFinalize() ?? $this->currentVersion();
 
+        $removed = $this->removeStaleFiles();
+
         Artisan::call('migrate', ['--force' => true]);
         $output = trim(Artisan::output());
 
@@ -216,7 +224,7 @@ class Updater
         ]);
         $this->leaveMaintenance();
 
-        Audit::log('system.update_finalized', null, ['version' => $version, 'migrations' => $output], workspaceId: null, userId: $userId);
+        Audit::log('system.update_finalized', null, ['version' => $version, 'migrations' => $output, 'removed_files' => $removed], workspaceId: null, userId: $userId);
         $this->notifyAdmins(__('Updated to :version', ['version' => $version]), __('The update finished and the database is up to date.'));
 
         return $version;
@@ -449,6 +457,12 @@ class Updater
      */
     private function apply(string $root): void
     {
+        // A package without a manifest (e.g. an old backup) must not be
+        // cleaned against the previous version's manifest.
+        if (! is_file($root.'/'.self::MANIFEST)) {
+            @unlink($this->basePath.'/'.self::MANIFEST);
+        }
+
         foreach ($this->files($root) as $relative) {
             if (str_starts_with($relative, 'vendor/')) {
                 continue;
@@ -506,6 +520,59 @@ class Updater
             }
 
             yield $relative;
+        }
+    }
+
+    /**
+     * Delete application files that are not in the installed package's
+     * manifest (files removed between versions). Only touches MANAGED_DIRS;
+     * does nothing when there is no manifest, e.g. on a development checkout.
+     */
+    public function removeStaleFiles(): int
+    {
+        $manifestPath = $this->basePath.'/'.self::MANIFEST;
+
+        if (! is_file($manifestPath)) {
+            return 0;
+        }
+
+        $keep = array_flip(array_filter(array_map('trim', file($manifestPath) ?: [])));
+
+        if (count($keep) < count(self::REQUIRED_FILES)) {
+            return 0; // Implausibly small manifest: do not trust it.
+        }
+
+        $removed = 0;
+        foreach (self::MANAGED_DIRS as $dir) {
+            if (! is_dir($this->basePath.'/'.$dir)) {
+                continue;
+            }
+
+            foreach (iterator_to_array($this->files($this->basePath.'/'.$dir), false) as $relative) {
+                $relative = $dir.'/'.$relative;
+
+                if (! isset($keep[$relative]) && ! $this->isPreserved($relative) && @unlink($this->basePath.'/'.$relative)) {
+                    $removed++;
+                }
+            }
+
+            $this->removeEmptyDirectories($this->basePath.'/'.$dir);
+        }
+
+        return $removed;
+    }
+
+    private function removeEmptyDirectories(string $dir): void
+    {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+
+        foreach ($iterator as $item) {
+            if ($item->isDir()) {
+                @rmdir($item->getPathname()); // fails silently unless empty
+            }
         }
     }
 

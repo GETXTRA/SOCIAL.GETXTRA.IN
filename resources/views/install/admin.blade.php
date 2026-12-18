@@ -1,11 +1,11 @@
 <x-layouts.guest :title="__('Install')" width="max-w-2xl">
     @include('install.steps', ['step' => 3])
     <h1 class="text-xl font-bold text-slate-900 dark:text-white">{{ __('Super admin account') }}</h1>
-    <p class="mt-1 text-sm text-slate-500">{{ __('This account manages the whole platform: users, plans, settings and system health.') }}</p>
+    <p class="mt-1 text-sm text-slate-500">{{ __('This is your login. There is no public sign-up; only this account can use the app.') }}</p>
 
     <form method="POST" action="{{ route('install.admin.save') }}" class="mt-6 space-y-4">
         @csrf
-        <x-field name="site_name" :label="__('Site name')" value="SocialXTRA" required maxlength="100" />
+        <x-field name="site_name" :label="__('App name')" value="SocialXTRA" required maxlength="100" />
         <x-field name="name" :label="__('Your name')" required autocomplete="name" />
         <x-field name="email" type="email" :label="__('Admin email')" required autocomplete="email" />
         <div class="grid gap-4 sm:grid-cols-2">

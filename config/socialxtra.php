@@ -22,7 +22,7 @@ return [
     | Bump this for every release. The release workflow refuses to publish a
     | tag that does not match it, and the updater compares against it.
     */
-    'version' => '0.1.0',
+    'version' => '0.2.0',
 
     /*
     | Software updates are installed from GitHub Releases of this repository.
@@ -45,7 +45,6 @@ return [
         'hi' => 'हिन्दी',
     ],
 
-    'default_trial_days' => 14,
 
     /*
     | PHP requirements checked by the installer and the System Health page.
@@ -76,31 +75,10 @@ return [
     ],
 
     'permissions' => [
-        'workspace.update', 'workspace.delete', 'team.manage', 'billing.manage',
+        'workspace.update', 'workspace.delete', 'team.manage',
         'accounts.manage', 'content.create', 'content.publish', 'content.approve',
         'ai.use', 'inbox.reply', 'automation.manage', 'analytics.view',
     ],
 
-    /*
-    | Plan feature keys and limit keys understood by the app.
-    */
-    'plan_features' => [
-        'ai_studio' => 'AI Content Studio',
-        'inbox' => 'Unified Inbox & Auto Reply',
-        'workflows' => 'Workflow Automation',
-        'analytics' => 'Analytics & Reports',
-        'approvals' => 'Post Approval System',
-        'api' => 'REST API & Webhooks',
-        'white_label' => 'White Label Branding',
-        'custom_domain' => 'Custom Domain',
-    ],
-
-    'plan_limits' => [
-        'social_accounts' => 'Social accounts',
-        'team_members' => 'Team members',
-        'scheduled_posts' => 'Scheduled posts / month',
-        'ai_credits' => 'AI credits / month',
-        'storage_mb' => 'Media storage (MB)',
-    ],
 
 ];

@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Middleware\CheckMaintenanceMode;
-use App\Http\Middleware\EnsureEmailVerifiedIfRequired;
 use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureNotSuspended;
 use App\Http\Middleware\EnsureOnboarded;
@@ -36,7 +35,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'super.admin' => EnsureSuperAdmin::class,
             'workspace' => SetCurrentWorkspace::class,
             'onboarded' => EnsureOnboarded::class,
-            'verified.optional' => EnsureEmailVerifiedIfRequired::class,
         ]);
 
         // Resolve the tenant before route-model binding so workspace scopes apply to bound models.

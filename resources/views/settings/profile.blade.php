@@ -40,15 +40,4 @@
         </form>
     </div>
 
-    <form method="POST" action="{{ route('settings.account.destroy') }}" class="card mt-6 space-y-4 border-rose-200 p-6 dark:border-rose-500/30"
-          x-data="{ sure: false }" @submit="if (!confirm(@js(__('This permanently deletes your account and every workspace you own. Continue?')))) $event.preventDefault()">
-        @csrf @method('DELETE')
-        <h2 class="font-semibold text-rose-600">{{ __('Delete account') }}</h2>
-        <p class="text-sm text-slate-500">{{ __('Permanently delete your account, every workspace you own and all their data. Workspaces you were invited to are not affected. This cannot be undone.') }}</p>
-        <div class="grid gap-4 sm:grid-cols-2">
-            <x-field name="password" type="password" :label="__('Password')" required autocomplete="current-password" id="delete-password" />
-            <x-field name="confirm" :label="__('Type DELETE to confirm')" required autocomplete="off" />
-        </div>
-        <button class="btn btn-danger">{{ __('Delete my account') }}</button>
-    </form>
 </x-layouts.app>

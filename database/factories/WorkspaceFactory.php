@@ -16,8 +16,6 @@ class WorkspaceFactory extends Factory
         return [
             'name' => fake()->company(),
             'owner_id' => User::factory(),
-            'subscription_status' => 'trialing',
-            'trial_ends_at' => now()->addDays(14),
             'timezone' => 'Asia/Kolkata',
             'default_language' => 'en',
             'onboarded_at' => now(),

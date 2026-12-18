@@ -118,6 +118,8 @@ jobs:
         run: |
           rm -rf node_modules tests .github .phpunit.cache
           zip -qr socialxtra-cpanel.zip . -x '.git/*' -x '*.mp4' -x '.env'
+          python3 -c "import zipfile; print('\n'.join(n for n in zipfile.ZipFile('socialxtra-cpanel.zip').namelist() if not n.endswith('/')))" > .release-manifest
+          zip -q socialxtra-cpanel.zip .release-manifest
           ls -lh socialxtra-cpanel.zip
       - uses: actions/upload-artifact@v4
         with:

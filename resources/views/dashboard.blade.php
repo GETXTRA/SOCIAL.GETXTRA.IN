@@ -4,11 +4,10 @@
     </x-page-header>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="stats">
-        <x-stat :label="__('Plan')" :value="$workspace->plan?->name ?? __('None')" icon="credit-card"
-                :hint="$workspace->onTrial() ? trans_choice('{1} :count day left in trial|[2,*] :count days left in trial', $stats['trial_days'], ['count' => $stats['trial_days']]) : __(ucfirst(str_replace('_', ' ', $workspace->subscription_status)))" />
-        <x-stat :label="__('Social accounts')" :value="'0 / '.($stats['accounts_limit'] === -1 ? '∞' : $stats['accounts_limit'])" icon="link" :hint="__('Connecting accounts arrives in Phase 2')" />
-        <x-stat :label="__('Team members')" :value="$stats['members']" icon="users" />
-        <x-stat :label="__('AI credits / month')" :value="$stats['ai_credits'] === -1 ? __('Unlimited') : number_format($stats['ai_credits'])" icon="sparkles" />
+        <x-stat :label="__('Social accounts')" value="0" icon="link" :hint="__('Connecting accounts arrives in Phase 2')" />
+        <x-stat :label="__('Scheduled posts')" value="0" icon="calendar" :hint="__('Phase 2')" />
+        <x-stat :label="__('Messages')" value="0" icon="chat" :hint="__('Phase 4')" />
+        <x-stat :label="__('Automations')" value="0" icon="bolt" :hint="__('Phase 7')" />
     </div>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-3">

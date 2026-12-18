@@ -57,6 +57,9 @@ jobs:
           composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
           rm -rf node_modules tests .github .phpunit.cache .env
           zip -qr socialxtra-cpanel.zip . -x '.git/*' -x '*.mp4'
+          # File list used by the updater to remove files deleted between versions.
+          python3 -c "import zipfile; print('\n'.join(n for n in zipfile.ZipFile('socialxtra-cpanel.zip').namelist() if not n.endswith('/')))" > .release-manifest
+          zip -q socialxtra-cpanel.zip .release-manifest
           sha256sum socialxtra-cpanel.zip > socialxtra-cpanel.zip.sha256
           cat socialxtra-cpanel.zip.sha256
           ls -lh socialxtra-cpanel.zip

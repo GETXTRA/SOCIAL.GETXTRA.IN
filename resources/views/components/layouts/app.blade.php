@@ -2,27 +2,8 @@
 @php
     $user = auth()->user();
     $ws = workspace();
-    $isAdmin = request()->routeIs('admin.*');
 
-    $nav = $isAdmin ? [
-        [__('Overview'), [
-            ['admin.dashboard', __('Dashboard'), 'home', 'admin.dashboard'],
-            ['admin.users.index', __('Users'), 'users', 'admin.users.*'],
-            ['admin.workspaces.index', __('Workspaces'), 'building', 'admin.workspaces.*'],
-            ['admin.plans.index', __('Plans'), 'credit-card', 'admin.plans.*'],
-        ]],
-        [__('Content'), [
-            ['admin.blog.index', __('Blog'), 'document', 'admin.blog.*'],
-            ['admin.messages', __('Contact messages'), 'inbox', 'admin.messages'],
-            ['admin.deletions', __('Data deletion'), 'trash', 'admin.deletions'],
-        ]],
-        [__('Platform'), [
-            ['admin.settings.edit', __('Settings'), 'cog', 'admin.settings.*'],
-            ['admin.system', __('System health'), 'server', 'admin.system'],
-            ['admin.updates.index', __('Updates'), 'arrow-path', 'admin.updates.*'],
-            ['admin.audit', __('Audit logs'), 'shield', 'admin.audit'],
-        ]],
-    ] : [
+    $nav = [
         [__('Workspace'), [
             ['dashboard', __('Dashboard'), 'home', 'dashboard'],
             [null, __('Calendar'), 'calendar', null, 'Phase 2'],
@@ -33,22 +14,26 @@
             [null, __('Analytics'), 'chart', null, 'Phase 6'],
             [null, __('Media library'), 'photo', null, 'Phase 2'],
         ]],
-        [__('Settings'), array_values(array_filter([
-            ['settings.workspace', __('Workspace'), 'building', 'settings.workspace'],
-            $user?->can('team.manage') ? ['settings.team', __('Team'), 'users', 'settings.team'] : null,
+        [__('Settings'), [
+            ['settings.workspace', __('Brand'), 'building', 'settings.workspace'],
             ['settings.profile', __('Profile'), 'user', 'settings.profile'],
             ['settings.security', __('Security'), 'lock', 'settings.security'],
-            $user?->can('team.manage') ? ['settings.audit', __('Audit log'), 'shield', 'settings.audit'] : null,
-        ]))],
+        ]],
     ];
+    if ($user?->is_super_admin) {
+        $nav[] = [__('System'), [
+            ['admin.settings.edit', __('App settings'), 'cog', 'admin.settings.*'],
+            ['admin.system', __('System health'), 'server', 'admin.system'],
+            ['admin.updates.index', __('Updates'), 'arrow-path', 'admin.updates.*'],
+            ['admin.audit', __('Audit logs'), 'shield', 'admin.audit'],
+            ['admin.deletions', __('Data deletion'), 'trash', 'admin.deletions'],
+        ]];
+    }
 
     $searchItems = collect($nav)->flatMap(fn ($group) => collect($group[1])
         ->filter(fn ($item) => $item[0] !== null)
         ->map(fn ($item) => ['label' => $item[1], 'url' => route($item[0]), 'group' => $group[0]]))
         ->values();
-    if ($user?->is_super_admin && ! $isAdmin) {
-        $searchItems->push(['label' => __('Super Admin'), 'url' => route('admin.dashboard'), 'group' => __('Admin')]);
-    }
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ $user?->theme ?? 'system' }}">
@@ -67,33 +52,8 @@
     <div class="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5 dark:border-slate-800">
         <x-icon name="logo" class="size-8 shrink-0" />
         <span class="truncate text-lg font-bold text-slate-900 dark:text-white" :class="{ 'lg:hidden': $store.sidebar.collapsed }">{{ $brand['name'] }}</span>
-        @if ($isAdmin)
-            <span class="badge bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" :class="{ 'lg:hidden': $store.sidebar.collapsed }">Admin</span>
-        @endif
     </div>
 
-    @if (! $isAdmin && $ws && $user->workspaces->count() > 0)
-        <div class="border-b border-slate-200 p-3 dark:border-slate-800" x-data="{ open: false }" id="workspace-switcher" :class="{ 'lg:hidden': $store.sidebar.collapsed }">
-            <button type="button" @click="open = !open" class="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800">
-                <span class="flex size-8 items-center justify-center rounded-lg bg-linear-to-br from-brand-500 to-accent-500 text-sm font-bold text-white">{{ mb_strtoupper(mb_substr($ws->name, 0, 1)) }}</span>
-                <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-semibold text-slate-900 dark:text-white">{{ $ws->name }}</span>
-                    <span class="block text-xs text-slate-500">{{ $ws->plan?->name ?? __('No plan') }} · {{ __(ucfirst($user->roleIn($ws) ?? '')) }}</span>
-                </span>
-                <x-icon name="chevron-down" class="size-4 text-slate-400" />
-            </button>
-            <div x-cloak x-show="open" @click.outside="open = false" class="mt-2 space-y-1">
-                @foreach ($user->workspaces as $other)
-                    @continue($other->id === $ws->id)
-                    <form method="POST" action="{{ route('workspaces.switch', $other) }}">
-                        @csrf
-                        <button class="nav-link w-full">{{ $other->name }}</button>
-                    </form>
-                @endforeach
-                <a href="{{ route('workspaces.create') }}" class="nav-link"><x-icon name="plus" class="size-4" /> {{ __('New workspace') }}</a>
-            </div>
-        </div>
-    @endif
 
     <nav class="flex-1 space-y-6 overflow-y-auto p-3" id="main-nav">
         @foreach ($nav as [$group, $items])
@@ -121,12 +81,6 @@
     </nav>
 
     <div class="border-t border-slate-200 p-3 dark:border-slate-800">
-        @if ($user?->is_super_admin)
-            <a href="{{ $isAdmin ? route('dashboard') : route('admin.dashboard') }}" class="nav-link">
-                <x-icon :name="$isAdmin ? 'arrow-right' : 'shield'" class="size-5 shrink-0" />
-                <span :class="{ 'lg:hidden': $store.sidebar.collapsed }">{{ $isAdmin ? __('Back to app') : __('Super Admin') }}</span>
-            </a>
-        @endif
         <button type="button" @click="$store.sidebar.toggle()" class="nav-link hidden w-full lg:flex">
             <x-icon name="chevrons-left" class="size-5 shrink-0 transition" ::class="{ 'rotate-180': $store.sidebar.collapsed }" />
             <span :class="{ 'lg:hidden': $store.sidebar.collapsed }">{{ __('Collapse') }}</span>
@@ -197,7 +151,7 @@
         </div>
     </header>
 
-    @if ($isAdmin && ! request()->routeIs('admin.updates.*'))
+    @if ($user?->is_super_admin && ! request()->routeIs('admin.updates.*'))
         @php $updater = app(\App\Support\Updates\Updater::class); @endphp
         @if ($updater->pendingFinalize())
             <div class="bg-amber-500 px-4 py-2 text-center text-sm text-white">
@@ -212,16 +166,6 @@
         @endif
     @endif
 
-    @if ($ws && ! $isAdmin && ! $ws->hasActiveAccess())
-        <div class="bg-rose-600 px-4 py-2 text-center text-sm text-white">
-            {{ __('Your trial has ended. Choose a plan to continue publishing.') }}
-            <a href="{{ route('pricing') }}" class="font-semibold underline">{{ __('View plans') }}</a>
-        </div>
-    @elseif ($ws && ! $isAdmin && $ws->onTrial() && $ws->trialDaysLeft() <= 3)
-        <div class="bg-amber-500 px-4 py-2 text-center text-sm text-white">
-            {{ trans_choice('{1} Your free trial ends in :count day.|[2,*] Your free trial ends in :count days.', $ws->trialDaysLeft(), ['count' => $ws->trialDaysLeft()]) }}
-        </div>
-    @endif
 
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <x-flash />

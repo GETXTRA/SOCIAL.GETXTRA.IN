@@ -3,12 +3,10 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
-use App\Models\DataDeletionRequest;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -61,43 +59,5 @@ class ProfileController extends Controller
         Audit::log('profile.password_changed', $user);
 
         return back()->with('status', __('Password updated.'));
-    }
-
-    /**
-     * Permanently delete the account and every workspace the user owns.
-     */
-    public function destroy(Request $request): RedirectResponse
-    {
-        $request->validate([
-            'password' => ['required', 'current_password'],
-            'confirm' => ['required', 'in:DELETE'],
-        ]);
-
-        $user = $request->user();
-
-        // Log out first: logout() rotates the remember token and saves the user,
-        // which would re-insert the row if it ran after the delete.
-        Audit::log('account.deleted', null, ['user_id' => $user->id], userId: $user->id);
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        DB::transaction(function () use ($user) {
-            DataDeletionRequest::create([
-                'source' => 'user',
-                'email' => $user->email,
-                'status' => 'completed',
-                'completed_at' => now(),
-                'notes' => 'Self-service account deletion.',
-            ]);
-
-            foreach ($user->ownedWorkspaces as $workspace) {
-                $workspace->delete();
-            }
-
-            $user->delete();
-        });
-
-        return redirect()->route('home')->with('status', __('Your account and data have been deleted.'));
     }
 }

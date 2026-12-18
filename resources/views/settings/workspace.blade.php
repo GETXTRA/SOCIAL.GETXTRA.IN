@@ -6,7 +6,7 @@
     <form method="POST" action="{{ route('settings.workspace.update') }}" class="card max-w-3xl space-y-4 p-6">
         @csrf @method('PUT')
         <fieldset @disabled(! $canEdit) class="space-y-4">
-            <h2 class="font-semibold">{{ __('Workspace') }}</h2>
+            <h2 class="font-semibold">{{ __('Brand') }}</h2>
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-field name="name" :label="__('Name')" :value="$workspace->name" required maxlength="100" />
                 <x-field name="industry" :label="__('Industry')" :value="$workspace->industry" maxlength="100" />
@@ -49,17 +49,4 @@
         </fieldset>
     </form>
 
-    @can('workspace.delete')
-        <form method="POST" action="{{ route('settings.workspace.destroy') }}" class="card mt-6 max-w-3xl space-y-4 border-rose-200 p-6 dark:border-rose-500/30"
-              @submit="if (!confirm(@js(__('Delete this workspace and all its data?')))) $event.preventDefault()">
-            @csrf @method('DELETE')
-            <h2 class="font-semibold text-rose-600">{{ __('Delete workspace') }}</h2>
-            <p class="text-sm text-slate-500">{{ __('Deletes the workspace, its team access and all its content. This cannot be undone.') }}</p>
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-field name="confirm_name" :label="__('Type the workspace name')" :placeholder="$workspace->name" required autocomplete="off" />
-                <x-field name="password" type="password" :label="__('Your password')" required autocomplete="current-password" />
-            </div>
-            <button class="btn btn-danger">{{ __('Delete workspace') }}</button>
-        </form>
-    @endcan
 </x-layouts.app>

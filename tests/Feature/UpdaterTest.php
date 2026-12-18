@@ -62,12 +62,13 @@ class UpdaterTest extends TestCase
         }
     }
 
-    private function package(string $version = '0.2.0', array $extra = []): string
+    private function package(string $version = '0.2.0', array $extra = [], bool $manifest = true): string
     {
         $path = $this->root.'/pkg-'.uniqid().'.zip';
         File::ensureDirectoryExists($this->root);
         $zip = new ZipArchive;
         $zip->open($path, ZipArchive::CREATE);
+        $names = [];
         foreach (array_merge([
             'artisan' => 'new',
             'composer.json' => '{}',
@@ -79,6 +80,10 @@ class UpdaterTest extends TestCase
             'storage/app/from-package.txt' => 'nope',
         ], $extra) as $name => $content) {
             $zip->addFromString($name, $content);
+            $names[] = $name;
+        }
+        if ($manifest) {
+            $zip->addFromString(Updater::MANIFEST, implode("\n", $names));
         }
         $zip->close();
 
@@ -185,6 +190,33 @@ class UpdaterTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_finalized']);
     }
 
+    public function test_finalize_removes_files_deleted_between_versions(): void
+    {
+        $this->writeFiles($this->base, ['public/build/assets/old-123.js' => 'old', 'public/uploads/logo.png' => 'mine', 'bootstrap/cache/config.php' => 'cache']);
+        $this->fakeGitHub($this->package());
+        $this->updater()->install($this->updater()->check());
+
+        $this->updater()->finalize();
+
+        $this->assertFileDoesNotExist($this->base.'/app/Old.php');
+        $this->assertFileDoesNotExist($this->base.'/public/build/assets/old-123.js');
+        $this->assertFileExists($this->base.'/app/New.php');
+        $this->assertFileExists($this->base.'/public/uploads/logo.png');
+        $this->assertFileExists($this->base.'/bootstrap/cache/config.php');
+        $this->assertFileExists($this->base.'/storage/app/customer-upload.txt');
+        $this->assertSame('APP_KEY=keep-me', file_get_contents($this->base.'/.env'));
+    }
+
+    public function test_no_cleanup_without_a_manifest(): void
+    {
+        $this->fakeGitHub($this->package(manifest: false));
+        $this->updater()->install($this->updater()->check());
+
+        $this->updater()->finalize();
+
+        $this->assertFileExists($this->base.'/app/Old.php');
+    }
+
     public function test_checksum_mismatch_is_rejected_and_nothing_changes(): void
     {
         $this->fakeGitHub($this->package(), checksum: str_repeat('a', 64));
@@ -233,8 +265,10 @@ class UpdaterTest extends TestCase
         $this->updater()->finalize();
 
         $this->updater()->restore($backup);
+        $this->updater()->finalize();
 
         $this->assertSame('old', file_get_contents($this->base.'/artisan'));
+        $this->assertFileExists($this->base.'/app/Old.php');
         $this->assertSame('old autoload', file_get_contents($this->base.'/vendor/autoload.php'));
         $this->assertSame('APP_KEY=keep-me', file_get_contents($this->base.'/.env'));
     }
@@ -285,7 +319,7 @@ class UpdaterTest extends TestCase
 
     public function test_regular_users_cannot_use_updater(): void
     {
-        [$user] = $this->ownerWithWorkspace();
+        $user = User::factory()->create();
 
         $this->actingAs($user)->get(route('admin.updates.index'))->assertForbidden();
         $this->actingAs($user)->post(route('admin.updates.install'), ['confirm_version' => '0.2.0'])->assertForbidden();

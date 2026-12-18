@@ -13,12 +13,12 @@ class DashboardController extends Controller
     {
         $workspace = $current->get();
         $user = $request->user();
+        $isAdmin = $user->is_super_admin;
 
         $checklist = [
-            ['label' => __('Create your workspace'), 'done' => true, 'url' => null],
             ['label' => __('Set up your brand voice'), 'done' => (bool) $workspace->setting('brand_voice.tone'), 'url' => route('settings.workspace')],
             ['label' => __('Secure your account with two-factor authentication'), 'done' => $user->hasTwoFactorEnabled(), 'url' => route('settings.security')],
-            ['label' => __('Invite your team'), 'done' => $workspace->members()->count() > 1, 'url' => $user->can('team.manage') ? route('settings.team') : null],
+            ['label' => __('Add your Meta app ID and secret'), 'done' => filled(settings('meta.app_id')) && filled(settings('meta.app_secret')), 'url' => $isAdmin ? route('admin.settings.edit') : null],
             ['label' => __('Connect a Facebook Page or Instagram account'), 'done' => false, 'url' => null, 'soon' => true],
         ];
 
@@ -26,12 +26,6 @@ class DashboardController extends Controller
             'workspace' => $workspace,
             'checklist' => $checklist,
             'progress' => (int) round(collect($checklist)->where('done', true)->count() / count($checklist) * 100),
-            'stats' => [
-                'members' => $workspace->members()->count(),
-                'trial_days' => $workspace->trialDaysLeft(),
-                'accounts_limit' => $workspace->limit('social_accounts'),
-                'ai_credits' => $workspace->limit('ai_credits'),
-            ],
             'showTour' => $user->onboarding_tour_completed_at === null,
         ]);
     }

@@ -1,5 +1,5 @@
 <x-layouts.app :title="__('Data deletion requests')">
-    <x-page-header :title="__('Data deletion requests')" :subtitle="__('Complete each request within 30 days. Meta callback requests are matched to connected accounts in Phase 2.')" />
+    <x-page-header :title="__('Data deletion requests')" :subtitle="__('Complete each request within 30 days.')" />
     <div class="card overflow-x-auto">
         <table class="table">
             <thead><tr><th>{{ __('Code') }}</th><th>{{ __('Source') }}</th><th>{{ __('Who') }}</th><th>{{ __('Status') }}</th><th>{{ __('Received') }}</th><th></th></tr></thead>
@@ -10,7 +10,7 @@
                     <td class="text-sm">{{ __(str_replace('_', ' ', ucfirst($d->source))) }}</td>
                     <td class="text-sm">
                         {{ $d->email ?? ($d->meta_user_id ? 'Meta user '.$d->meta_user_id : '—') }}
-                        @if ($d->user) <br><a href="{{ route('admin.users.show', $d->user) }}" class="text-xs text-brand-600 hover:underline">{{ __('View account') }}</a> @endif
+                       
                         @if ($d->notes) <p class="mt-1 text-xs text-slate-500">{{ $d->notes }}</p> @endif
                     </td>
                     <td><x-status-badge :status="$d->status" /></td>

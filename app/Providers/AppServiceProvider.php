@@ -45,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Overlay admin-managed settings (branding, SMTP) on top of config files.
+     * Overlay admin-managed settings (branding) on top of config files.
      */
     private function applyPlatformSettings(): void
     {
@@ -58,21 +58,6 @@ class AppServiceProvider extends ServiceProvider
 
             if ($name = $settings->get('brand.name')) {
                 config(['app.name' => $name]);
-            }
-
-            if ($settings->get('mail.mailer') === 'smtp' && $settings->get('mail.host')) {
-                config([
-                    'mail.default' => 'smtp',
-                    'mail.mailers.smtp.host' => $settings->get('mail.host'),
-                    'mail.mailers.smtp.port' => (int) $settings->get('mail.port', 587),
-                    'mail.mailers.smtp.username' => $settings->get('mail.username'),
-                    'mail.mailers.smtp.password' => $settings->get('mail.password'),
-                    'mail.mailers.smtp.scheme' => $settings->get('mail.scheme') ?: null,
-                ]);
-            }
-
-            if ($from = $settings->get('mail.from_address')) {
-                config(['mail.from.address' => $from, 'mail.from.name' => $settings->get('mail.from_name', config('app.name'))]);
             }
         } catch (Throwable $e) {
             report($e);
@@ -104,8 +89,6 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)->by($request->session()->get('login.id').'|'.$request->ip()));
-
-        RateLimiter::for('register', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
 
         RateLimiter::for('forms', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
 

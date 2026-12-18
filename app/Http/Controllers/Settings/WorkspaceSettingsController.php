@@ -51,27 +51,4 @@ class WorkspaceSettingsController extends Controller
 
         return back()->with('status', __('Workspace saved.'));
     }
-
-    public function destroy(Request $request, CurrentWorkspace $current): RedirectResponse
-    {
-        $workspace = $current->get();
-
-        $request->validate([
-            'password' => ['required', 'current_password'],
-            'confirm_name' => ['required', Rule::in([$workspace->name])],
-        ]);
-
-        Audit::log('workspace.deleted', null, ['workspace_id' => $workspace->id, 'name' => $workspace->name], workspaceId: null);
-
-        $workspace->delete();
-        $current->set(null);
-
-        $user = $request->user()->fresh();
-        $next = $user->workspaces()->first();
-        $user->forceFill(['current_workspace_id' => $next?->id])->save();
-
-        return $next
-            ? redirect()->route('dashboard')->with('status', __('Workspace deleted.'))
-            : redirect()->route('workspaces.create')->with('status', __('Workspace deleted.'));
-    }
 }

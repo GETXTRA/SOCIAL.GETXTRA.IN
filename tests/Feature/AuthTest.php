@@ -2,82 +2,28 @@
 
 namespace Tests\Feature;
 
-use App\Models\Plan;
 use App\Models\User;
-use App\Models\Workspace;
-use App\Support\Settings;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_registration_creates_user_workspace_and_trial(): void
+    public function test_there_is_no_public_sign_up_or_email_password_reset(): void
     {
-        $plan = Plan::factory()->create(['trial_days' => 14]);
-
-        $this->post(route('register'), [
-            'name' => 'Asha Verma',
-            'email' => 'Asha@Example.in',
-            'workspace' => 'Asha Sweets',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
-            'terms' => '1',
-        ])->assertRedirect(route('onboarding.show'));
-
-        $user = User::where('email', 'asha@example.in')->firstOrFail();
-        $workspace = Workspace::where('owner_id', $user->id)->firstOrFail();
-
-        $this->assertAuthenticatedAs($user);
-        $this->assertSame('Asha Sweets', $workspace->name);
-        $this->assertSame($plan->id, $workspace->plan_id);
-        $this->assertTrue($workspace->onTrial());
-        $this->assertSame(14, $workspace->trialDaysLeft());
-        $this->assertSame('owner', $user->roleIn($workspace));
-        $this->assertSame($workspace->id, $user->current_workspace_id);
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', ['email' => 'x@x.in'])->assertStatus(405);
+        $this->get('/forgot-password')->assertNotFound();
+        $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_registration_requires_terms_and_strong_password(): void
+    public function test_root_redirects_to_login_or_dashboard(): void
     {
-        $this->post(route('register'), [
-            'name' => 'X', 'email' => 'x@example.in', 'workspace' => 'X',
-            'password' => 'short', 'password_confirmation' => 'short',
-        ])->assertSessionHasErrors(['password', 'terms']);
+        $this->get('/')->assertRedirect(route('login'));
 
-        $this->assertGuest();
-    }
-
-    public function test_registration_can_be_disabled(): void
-    {
-        app(Settings::class)->set('auth.registration_enabled', false);
-
-        $this->get(route('register'))->assertForbidden();
-    }
-
-    public function test_onboarding_is_required_then_dashboard_loads(): void
-    {
-        $plan = Plan::factory()->create();
-        $user = User::factory()->create();
-        Workspace::factory()->notOnboarded()->create(['owner_id' => $user->id, 'plan_id' => $plan->id]);
-
-        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('onboarding.show'));
-
-        $this->actingAs($user)->post(route('onboarding.store'), [
-            'name' => 'Renamed',
-            'timezone' => 'Asia/Kolkata',
-            'default_language' => 'hinglish',
-            'brand_tone' => 'playful',
-            'goals' => ['grow_followers', 'sell_products'],
-        ])->assertRedirect(route('dashboard'));
-
-        $workspace = $user->fresh()->currentWorkspace;
-        $this->assertNotNull($workspace->onboarded_at);
-        $this->assertSame('playful', $workspace->setting('brand_voice.tone'));
-
-        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('Renamed');
+        [$user] = $this->ownerWithWorkspace();
+        $this->actingAs($user)->get('/')->assertRedirect(route('dashboard'));
     }
 
     public function test_login_and_logout(): void
@@ -88,6 +34,8 @@ class AuthTest extends TestCase
             ->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->fresh()->last_login_at);
+
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('Hello');
 
         $this->post(route('logout'))->assertRedirect(route('home'));
         $this->assertGuest();
@@ -113,58 +61,56 @@ class AuthTest extends TestCase
         $this->post(route('login'), ['email' => $user->email, 'password' => 'password1'])->assertStatus(429);
     }
 
-    public function test_suspended_user_cannot_sign_in_and_is_logged_out(): void
-    {
-        [$user] = $this->ownerWithWorkspace();
-        $user->forceFill(['status' => 'suspended'])->save();
-
-        $this->post(route('login'), ['email' => $user->email, 'password' => 'password1'])->assertSessionHasErrors('email');
-        $this->assertGuest();
-
-        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('login'));
-        $this->assertGuest();
-    }
-
     public function test_guests_are_redirected_to_login(): void
     {
         $this->get(route('dashboard'))->assertRedirect(route('login'));
-        $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+        $this->get(route('admin.system'))->assertRedirect(route('login'));
     }
 
-    public function test_password_reset_flow(): void
+    public function test_workspace_is_created_automatically_and_onboarding_runs_once(): void
     {
-        Notification::fake();
-        [$user] = $this->ownerWithWorkspace();
+        $admin = User::factory()->superAdmin()->create();
 
-        $this->post(route('password.email'), ['email' => $user->email])->assertSessionHas('status');
-        // Unknown emails get the same response (no account enumeration).
-        $this->post(route('password.email'), ['email' => 'nobody@example.in'])->assertSessionHas('status');
+        $this->actingAs($admin)->get(route('dashboard'))->assertRedirect(route('onboarding.show'));
+        $this->assertCount(1, $admin->fresh()->workspaces);
 
-        $token = null;
-        Notification::assertSentTo($user, ResetPassword::class, function ($n) use (&$token) {
-            $token = $n->token;
+        // Admin pages work before onboarding (needed to finish updates).
+        $this->actingAs($admin)->get(route('admin.updates.index'))->assertOk();
 
-            return true;
-        });
+        $this->actingAs($admin)->post(route('onboarding.store'), [
+            'name' => 'Asha Sweets',
+            'timezone' => 'Asia/Kolkata',
+            'default_language' => 'hinglish',
+            'brand_tone' => 'playful',
+        ])->assertRedirect(route('dashboard'));
 
-        $this->post(route('password.update'), [
-            'token' => $token,
-            'email' => $user->email,
-            'password' => 'newpassword9',
-            'password_confirmation' => 'newpassword9',
-        ])->assertRedirect(route('login'));
-
-        $this->post(route('login'), ['email' => $user->email, 'password' => 'newpassword9'])->assertRedirect(route('dashboard'));
+        $this->actingAs($admin)->get(route('dashboard'))->assertOk()->assertSee('Asha Sweets');
+        $this->assertCount(1, $admin->fresh()->workspaces);
+        $this->assertSame('playful', $admin->fresh()->currentWorkspace->setting('brand_voice.tone'));
     }
 
-    public function test_email_verification_is_enforced_only_when_enabled(): void
+    public function test_cli_password_reset(): void
     {
-        [$user] = $this->ownerWithWorkspace(['email_verified_at' => null]);
+        [$user] = $this->ownerWithWorkspace(['email' => 'me@example.in']);
+        $user->forceFill(['two_factor_secret' => 'X', 'two_factor_confirmed_at' => now()])->save();
 
-        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $this->artisan('socialxtra:reset-password', ['email' => 'me@example.in', '--disable-2fa' => true])
+            ->expectsQuestion('New password', 'newpassword9')
+            ->expectsQuestion('Confirm password', 'newpassword9')
+            ->assertSuccessful();
 
-        app(Settings::class)->set('auth.require_email_verification', true);
+        $this->assertFalse($user->fresh()->hasTwoFactorEnabled());
+        $this->post(route('login'), ['email' => 'me@example.in', 'password' => 'newpassword9'])->assertRedirect(route('dashboard'));
 
-        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+        $this->artisan('socialxtra:reset-password', ['email' => 'nobody@example.in'])->assertFailed();
+    }
+
+    public function test_pages_are_hidden_from_search_engines(): void
+    {
+        $this->get(route('login'))
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
+            ->assertSee('<meta name="robots" content="noindex, nofollow, noarchive">', false);
+
+        $this->assertStringContainsString('Disallow: /', file_get_contents(public_path('robots.txt')));
     }
 }

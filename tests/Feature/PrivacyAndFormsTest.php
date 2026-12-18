@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\DataDeletionRequest;
+use App\Notifications\SystemNotification;
 use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -45,47 +46,19 @@ class PrivacyAndFormsTest extends TestCase
         $this->get(route('legal.data-deletion.status', 'NOT-A-CODE'))->assertNotFound();
     }
 
-    public function test_account_deletion_removes_user_and_owned_workspaces_only(): void
+    public function test_meta_required_pages_are_public(): void
     {
-        [$user, $own] = $this->ownerWithWorkspace();
-        [, $other] = $this->ownerWithWorkspace();
-        $other->members()->attach($user->id, ['role' => 'editor']);
-
-        $this->actingAs($user)->delete(route('settings.account.destroy'), ['password' => 'password1', 'confirm' => 'nope'])
-            ->assertSessionHasErrors('confirm');
-
-        $this->actingAs($user)->delete(route('settings.account.destroy'), ['password' => 'password1', 'confirm' => 'DELETE'])
-            ->assertRedirect(route('home'));
-
-        $this->assertGuest();
-        $this->assertModelMissing($user);
-        $this->assertModelMissing($own);
-        $this->assertModelExists($other);
-        $this->assertDatabaseHas('data_deletion_requests', ['source' => 'user', 'status' => 'completed']);
+        $this->get(route('legal.privacy'))->assertOk()->assertSee('instagram_content_publish');
+        $this->get(route('legal.terms'))->assertOk();
+        $this->get(route('legal.data-deletion'))->assertOk();
     }
 
-    public function test_contact_form_stores_message_and_ignores_bots(): void
+    public function test_in_app_notifications(): void
     {
-        $this->post(route('contact.submit'), ['name' => 'Ravi', 'email' => 'ravi@example.in', 'message' => 'Hello'])->assertSessionHas('status');
-        $this->assertDatabaseHas('contact_messages', ['email' => 'ravi@example.in', 'type' => 'contact']);
+        [$user] = $this->ownerWithWorkspace();
+        $user->notify(new SystemNotification('Hello', 'World'));
 
-        $this->post(route('contact.submit'), ['name' => 'Bot', 'email' => 'bot@example.in', 'message' => 'spam', 'website' => 'http://spam'])->assertSessionHas('status');
-        $this->assertDatabaseMissing('contact_messages', ['email' => 'bot@example.in']);
-    }
-
-    public function test_notifications_endpoint_and_trial_expiry(): void
-    {
-        [$user, $workspace] = $this->ownerWithWorkspace();
-        $workspace->forceFill(['trial_ends_at' => now()->subHour()])->save();
-
-        $this->artisan('socialxtra:expire-trials')->assertSuccessful();
-
-        $this->assertSame('expired', $workspace->fresh()->subscription_status);
-        $this->actingAs($user)->getJson(route('notifications.index'))
-            ->assertOk()
-            ->assertJsonPath('unread', 1)
-            ->assertJsonPath('items.0.title', 'Your free trial has ended');
-
+        $this->actingAs($user)->getJson(route('notifications.index'))->assertOk()->assertJsonPath('unread', 1)->assertJsonPath('items.0.title', 'Hello');
         $this->actingAs($user)->postJson(route('notifications.read'))->assertOk();
         $this->assertSame(0, $user->fresh()->unreadNotifications()->count());
     }

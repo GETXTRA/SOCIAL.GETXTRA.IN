@@ -11,7 +11,7 @@
         @include('partials.locale-switcher')
         @include('partials.theme-toggle')
     </div>
-    <a href="{{ \App\Support\Installer::isInstalled() ? route('home') : '#' }}" class="mb-8 flex items-center gap-2.5">
+    <a href="{{ \App\Support\Installer::isInstalled() ? route('login') : '#' }}" class="mb-8 flex items-center gap-2.5">
         <x-icon name="logo" class="size-10" />
         <span class="text-xl font-bold text-slate-900 dark:text-white">{{ $brand['name'] }}</span>
     </a>
@@ -19,7 +19,7 @@
         <x-flash />
         {{ $slot }}
     </div>
-    <p class="mt-8 text-xs text-slate-500">&copy; {{ date('Y') }} {{ $brand['name'] }} · {{ __('Powered by') }} {{ $brand['developer'] }}</p>
+    <p class="mt-8 text-xs text-slate-500">&copy; {{ date('Y') }} {{ $brand['name'] }} · <a href="{{ route('legal.privacy') }}" class="hover:underline">{{ __('Privacy Policy') }}</a> · <a href="{{ route('legal.terms') }}" class="hover:underline">{{ __('Terms') }}</a></p>
 </div>
 </body>
 </html>

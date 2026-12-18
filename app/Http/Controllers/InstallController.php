@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Support\EnvWriter;
 use App\Support\Installer;
 use App\Support\Settings;
-use Database\Seeders\PlanSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -84,7 +83,6 @@ class InstallController extends Controller
 
         try {
             Artisan::call('migrate', ['--force' => true]);
-            (new PlanSeeder)->run();
         } catch (Throwable $e) {
             report($e);
 
@@ -132,11 +130,7 @@ class InstallController extends Controller
             ]);
             $admin->forceFill(['is_super_admin' => true, 'email_verified_at' => now()])->save();
 
-            $settings->setMany([
-                'brand.name' => $data['site_name'],
-                'auth.registration_enabled' => true,
-                'auth.require_email_verification' => false,
-            ]);
+            $settings->set('brand.name', $data['site_name']);
         });
 
         return $this->finish($request);

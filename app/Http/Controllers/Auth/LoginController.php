@@ -60,9 +60,7 @@ class LoginController extends Controller
         $user->forceFill(['last_login_at' => now(), 'last_login_ip' => $request->ip()])->save();
         Audit::log('auth.login', $user, userId: $user->id);
 
-        return redirect()->intended($user->is_super_admin && $user->workspaces()->doesntExist()
-            ? route('admin.dashboard')
-            : route('dashboard'));
+        return redirect()->intended(route('dashboard'));
     }
 
     public function destroy(Request $request): RedirectResponse
