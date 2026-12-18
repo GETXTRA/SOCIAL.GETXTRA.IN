@@ -1,0 +1,9 @@
+# Used only when the whole project is uploaded into public_html on shared
+# hosting and the document root cannot be pointed at /public.
+# Forwards every request into /public and blocks direct access to app files.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(\.env|\.git|composer\.(json|lock)|artisan|storage/|vendor/|bootstrap/|config/|database/|routes/|app/|resources/|tests/) - [F,L,NC]
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
