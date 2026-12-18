@@ -120,7 +120,7 @@ class PublishingTest extends TestCase
             $this->assertStringContainsString($message, implode(' ', session('errors')->all()), json_encode($data));
         }
 
-        $this->actingAs($this->user)->post(route('posts.store'), $base + ['kind' => 'post', 'accounts' => [$this->facebook->id], 'caption' => 'x', 'scheduled_at' => '2020-01-01T10:00'])
+        $this->actingAs($this->user)->post(route('posts.store'), array_merge($base, ['kind' => 'post', 'accounts' => [$this->facebook->id], 'caption' => 'x', 'scheduled_at' => '2020-01-01T10:00']))
             ->assertSessionHasErrors('scheduled_at');
 
         $this->assertDatabaseCount('posts', 0);
