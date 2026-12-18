@@ -1,6 +1,6 @@
 <x-layouts.site :title="$post->title" :description="$post->excerpt">
     <article class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <a href="{{ route('blog.index') }}" class="text-sm text-brand-600 hover:underline dark:text-brand-400">← {{ __('All posts') }}</a>
+        <a href="{{ route('blog.index') }}" class="text-sm text-brand-600 hover:underline dark:text-brand-400">{{ __('All posts') }}</a>
         <h1 class="mt-6 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-white">{{ $post->title }}</h1>
         <p class="mt-3 text-sm text-slate-500">{{ $post->published_at->translatedFormat('d F Y') }} @if ($post->author) · {{ $post->author->name }} @endif</p>
         @if ($post->cover_image)

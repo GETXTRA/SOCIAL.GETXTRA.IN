@@ -93,7 +93,7 @@
     @if ($plans->isNotEmpty())
         <x-site.section :title="__('Simple pricing')" :subtitle="__('Every plan starts with a free trial.')">
             @include('site.partials.plans', ['plans' => $plans, 'period' => 'monthly'])
-            <p class="mt-6 text-center"><a href="{{ route('pricing') }}" class="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">{{ __('Compare all plans') }} →</a></p>
+            <p class="mt-6 text-center"><a href="{{ route('pricing') }}" class="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">{{ __('Compare all plans') }} <x-icon name="arrow-right" class="inline size-4" /></a></p>
         </x-site.section>
     @endif
 

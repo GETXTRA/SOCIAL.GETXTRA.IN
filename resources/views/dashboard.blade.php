@@ -30,7 +30,7 @@
                         @if (! empty($item['soon']))
                             <span class="badge bg-slate-100 text-slate-500 dark:bg-slate-800">{{ __('Soon') }}</span>
                         @elseif (! $item['done'] && $item['url'])
-                            <a href="{{ $item['url'] }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">{{ __('Start') }} →</a>
+                            <a href="{{ $item['url'] }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">{{ __('Start') }} <x-icon name="arrow-right" class="inline size-4" /></a>
                         @endif
                     </li>
                 @endforeach
