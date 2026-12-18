@@ -127,12 +127,15 @@ class UpdaterTest extends TestCase
         $this->assertSame(1, $admin->notifications()->count());
     }
 
-    public function test_same_version_drafts_and_prereleases_are_not_updates(): void
+    public function test_same_version_is_not_an_update(): void
     {
         $this->fakeGitHub($this->package('0.1.0'), 'v0.1.0');
         $this->updater()->check();
         $this->assertFalse($this->updater()->updateAvailable());
+    }
 
+    public function test_prereleases_are_ignored(): void
+    {
         $this->fakeGitHub($this->package(), 'v0.2.0', release: ['prerelease' => true]);
         $this->assertNull($this->updater()->check());
         $this->assertFalse($this->updater()->updateAvailable());
