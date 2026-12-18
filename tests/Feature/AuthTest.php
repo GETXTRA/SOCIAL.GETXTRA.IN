@@ -13,7 +13,7 @@ class AuthTest extends TestCase
     public function test_there_is_no_public_sign_up_or_email_password_reset(): void
     {
         $this->get('/register')->assertNotFound();
-        $this->post('/register', ['email' => 'x@x.in'])->assertStatus(405);
+        $this->post('/register', ['email' => 'x@x.in'])->assertNotFound();
         $this->get('/forgot-password')->assertNotFound();
         $this->assertDatabaseCount('users', 0);
     }

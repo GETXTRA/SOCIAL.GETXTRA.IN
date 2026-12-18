@@ -28,6 +28,9 @@ class UpdaterTest extends TestCase
     {
         parent::setUp();
 
+        // The fake installation below is on 0.1.0; releases in these tests are 0.2.0.
+        config(['socialxtra.version' => '0.1.0']);
+
         $this->root = sys_get_temp_dir().'/sx-updater-'.uniqid();
         $this->base = $this->root.'/app';
         $this->work = $this->root.'/work';
