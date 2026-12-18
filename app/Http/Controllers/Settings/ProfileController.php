@@ -75,6 +75,13 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        // Log out first: logout() rotates the remember token and saves the user,
+        // which would re-insert the row if it ran after the delete.
+        Audit::log('account.deleted', null, ['user_id' => $user->id], userId: $user->id);
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         DB::transaction(function () use ($user) {
             DataDeletionRequest::create([
                 'source' => 'user',
@@ -84,18 +91,12 @@ class ProfileController extends Controller
                 'notes' => 'Self-service account deletion.',
             ]);
 
-            Audit::log('account.deleted', null, ['user_id' => $user->id], userId: null);
-
             foreach ($user->ownedWorkspaces as $workspace) {
                 $workspace->delete();
             }
 
             $user->delete();
         });
-
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
 
         return redirect()->route('home')->with('status', __('Your account and data have been deleted.'));
     }
