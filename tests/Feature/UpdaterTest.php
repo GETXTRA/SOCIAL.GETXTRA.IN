@@ -33,7 +33,7 @@ class UpdaterTest extends TestCase
         $this->work = $this->root.'/work';
 
         // A fake "installed" application.
-        $this->put($this->base, [
+        $this->writeFiles($this->base, [
             'artisan' => 'old',
             'composer.json' => '{}',
             'config/socialxtra.php' => "<?php return ['version' => '0.1.0'];",
@@ -54,7 +54,7 @@ class UpdaterTest extends TestCase
         parent::tearDown();
     }
 
-    private function put(string $dir, array $files): void
+    private function writeFiles(string $dir, array $files): void
     {
         foreach ($files as $path => $content) {
             File::ensureDirectoryExists(dirname($dir.'/'.$path));
