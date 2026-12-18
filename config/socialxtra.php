@@ -45,7 +45,6 @@ return [
         'hi' => 'हिन्दी',
     ],
 
-
     /*
     | PHP requirements checked by the installer and the System Health page.
     */
@@ -79,6 +78,5 @@ return [
         'accounts.manage', 'content.create', 'content.publish', 'content.approve',
         'ai.use', 'inbox.reply', 'automation.manage', 'analytics.view',
     ],
-
 
 ];
