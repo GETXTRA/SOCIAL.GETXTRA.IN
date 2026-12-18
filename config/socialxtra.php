@@ -18,7 +18,21 @@ return [
         'support_email' => 'support@getxtra.in',
     ],
 
+    /*
+    | Bump this for every release. The release workflow refuses to publish a
+    | tag that does not match it, and the updater compares against it.
+    */
     'version' => '0.1.0',
+
+    /*
+    | Software updates are installed from GitHub Releases of this repository.
+    | Super admins can change it (and add a token for private repos) in
+    | Admin → Updates.
+    */
+    'updates' => [
+        'repository' => env('UPDATE_REPOSITORY', 'GETXTRA/SOCIAL.GETXTRA.IN'),
+        'asset' => 'socialxtra-cpanel.zip',
+    ],
 
     /*
     | Installed flag. The web installer sets APP_INSTALLED=true and also writes

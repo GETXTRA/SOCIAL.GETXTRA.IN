@@ -1,0 +1,306 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\Settings;
+use App\Support\Updates\UpdateException;
+use App\Support\Updates\Updater;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+use ZipArchive;
+
+class UpdaterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const API = 'https://api.github.com/repos/GETXTRA/SOCIAL.GETXTRA.IN';
+
+    private string $root;
+
+    private string $base;
+
+    private string $work;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->root = sys_get_temp_dir().'/sx-updater-'.uniqid();
+        $this->base = $this->root.'/app';
+        $this->work = $this->root.'/work';
+
+        // A fake "installed" application.
+        $this->put($this->base, [
+            'artisan' => 'old',
+            'composer.json' => '{}',
+            'config/socialxtra.php' => "<?php return ['version' => '0.1.0'];",
+            'public/index.php' => 'old index',
+            'vendor/autoload.php' => 'old autoload',
+            'vendor/stale/old.php' => 'stale',
+            'app/Old.php' => 'old',
+            '.env' => 'APP_KEY=keep-me',
+            'storage/app/customer-upload.txt' => 'customer data',
+        ]);
+
+        $this->app->instance(Updater::class, new Updater(app(Settings::class), $this->base, $this->work));
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->root);
+        parent::tearDown();
+    }
+
+    private function put(string $dir, array $files): void
+    {
+        foreach ($files as $path => $content) {
+            File::ensureDirectoryExists(dirname($dir.'/'.$path));
+            file_put_contents($dir.'/'.$path, $content);
+        }
+    }
+
+    private function package(string $version = '0.2.0', array $extra = []): string
+    {
+        $path = $this->root.'/pkg-'.uniqid().'.zip';
+        File::ensureDirectoryExists($this->root);
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE);
+        foreach (array_merge([
+            'artisan' => 'new',
+            'composer.json' => '{}',
+            'config/socialxtra.php' => "<?php return ['version' => '{$version}'];",
+            'public/index.php' => 'new index',
+            'vendor/autoload.php' => 'new autoload',
+            'app/New.php' => 'new',
+            '.env' => 'APP_KEY=from-package',
+            'storage/app/from-package.txt' => 'nope',
+        ], $extra) as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
+        $zip->close();
+
+        return $path;
+    }
+
+    private function fakeGitHub(string $zipPath, string $tag = 'v0.2.0', ?string $checksum = null, array $release = []): void
+    {
+        $bytes = file_get_contents($zipPath);
+        $checksum ??= hash('sha256', $bytes);
+
+        Http::fake([
+            self::API.'/releases/latest' => Http::response(array_merge([
+                'tag_name' => $tag,
+                'name' => "SocialXTRA {$tag}",
+                'body' => "## What's new\n- Faster calendar",
+                'draft' => false,
+                'prerelease' => false,
+                'published_at' => now()->toIso8601String(),
+                'html_url' => 'https://github.com/GETXTRA/SOCIAL.GETXTRA.IN/releases/tag/'.$tag,
+                'assets' => [
+                    ['name' => 'socialxtra-cpanel.zip', 'url' => self::API.'/releases/assets/1', 'size' => strlen($bytes)],
+                    ['name' => 'socialxtra-cpanel.zip.sha256', 'url' => self::API.'/releases/assets/2', 'size' => 90],
+                ],
+            ], $release)),
+            self::API.'/releases/assets/1' => Http::response($bytes),
+            self::API.'/releases/assets/2' => Http::response($checksum.'  socialxtra-cpanel.zip'),
+        ]);
+    }
+
+    private function updater(): Updater
+    {
+        return app(Updater::class);
+    }
+
+    public function test_check_detects_newer_release_and_notifies_admins_once(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $this->fakeGitHub($this->package());
+
+        $release = $this->updater()->check();
+        $this->updater()->check();
+
+        $this->assertSame('0.2.0', $release->version);
+        $this->assertTrue($this->updater()->updateAvailable());
+        $this->assertSame(1, $admin->notifications()->count());
+    }
+
+    public function test_same_version_drafts_and_prereleases_are_not_updates(): void
+    {
+        $this->fakeGitHub($this->package('0.1.0'), 'v0.1.0');
+        $this->updater()->check();
+        $this->assertFalse($this->updater()->updateAvailable());
+
+        $this->fakeGitHub($this->package(), 'v0.2.0', release: ['prerelease' => true]);
+        $this->assertNull($this->updater()->check());
+        $this->assertFalse($this->updater()->updateAvailable());
+    }
+
+    public function test_install_replaces_code_and_preserves_env_and_storage(): void
+    {
+        $this->fakeGitHub($this->package());
+        $release = $this->updater()->check();
+
+        $backup = $this->updater()->install($release);
+
+        $this->assertSame('new', file_get_contents($this->base.'/artisan'));
+        $this->assertFileExists($this->base.'/app/New.php');
+        $this->assertSame('new autoload', file_get_contents($this->base.'/vendor/autoload.php'));
+        $this->assertFileDoesNotExist($this->base.'/vendor/stale/old.php');
+        $this->assertSame('APP_KEY=keep-me', file_get_contents($this->base.'/.env'));
+        $this->assertFileExists($this->base.'/storage/app/customer-upload.txt');
+        $this->assertFileDoesNotExist($this->base.'/storage/app/from-package.txt');
+        $this->assertEmpty(glob($this->base.'/vendor.old-*'));
+
+        // Backup holds the previous code but never secrets or customer files.
+        $zip = new ZipArchive;
+        $zip->open($backup);
+        $this->assertSame('old', $zip->getFromName('artisan'));
+        $this->assertSame('stale', $zip->getFromName('vendor/stale/old.php'));
+        $this->assertFalse($zip->locateName('.env'));
+        $this->assertFalse($zip->locateName('storage/app/customer-upload.txt'));
+        $zip->close();
+
+        $settings = app(Settings::class);
+        $this->assertSame('0.2.0', $this->updater()->pendingFinalize());
+        $this->assertTrue($settings->bool('maintenance.enabled'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_applied']);
+    }
+
+    public function test_finalize_runs_migrations_and_leaves_maintenance(): void
+    {
+        $this->fakeGitHub($this->package());
+        $this->updater()->install($this->updater()->check());
+
+        $this->updater()->finalize();
+
+        $settings = app(Settings::class);
+        $this->assertNull($this->updater()->pendingFinalize());
+        $this->assertFalse($settings->bool('maintenance.enabled'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_finalized']);
+    }
+
+    public function test_checksum_mismatch_is_rejected_and_nothing_changes(): void
+    {
+        $this->fakeGitHub($this->package(), checksum: str_repeat('a', 64));
+
+        try {
+            $this->updater()->install($this->updater()->check());
+            $this->fail('Expected checksum failure');
+        } catch (UpdateException $e) {
+            $this->assertStringContainsString('Checksum mismatch', $e->getMessage());
+        }
+
+        $this->assertSame('old', file_get_contents($this->base.'/artisan'));
+        $this->assertNull($this->updater()->pendingFinalize());
+        $this->assertFalse(app(Settings::class)->bool('maintenance.enabled'));
+    }
+
+    public function test_zip_slip_paths_are_rejected(): void
+    {
+        $this->fakeGitHub($this->package(extra: ['../../escaped.php' => '<?php evil();']));
+
+        $this->expectException(UpdateException::class);
+        $this->expectExceptionMessage('unsafe path');
+
+        try {
+            $this->updater()->install($this->updater()->check());
+        } finally {
+            $this->assertFileDoesNotExist($this->root.'/escaped.php');
+            $this->assertSame('old', file_get_contents($this->base.'/artisan'));
+        }
+    }
+
+    public function test_package_with_wrong_version_or_missing_files_is_rejected(): void
+    {
+        $this->fakeGitHub($this->package('0.9.9'));
+
+        $this->expectException(UpdateException::class);
+        $this->expectExceptionMessage('does not match');
+
+        $this->updater()->install($this->updater()->check());
+    }
+
+    public function test_restore_brings_back_previous_code(): void
+    {
+        $this->fakeGitHub($this->package());
+        $backup = basename($this->updater()->install($this->updater()->check()));
+        $this->updater()->finalize();
+
+        $this->updater()->restore($backup);
+
+        $this->assertSame('old', file_get_contents($this->base.'/artisan'));
+        $this->assertSame('old autoload', file_get_contents($this->base.'/vendor/autoload.php'));
+        $this->assertSame('APP_KEY=keep-me', file_get_contents($this->base.'/.env'));
+    }
+
+    public function test_backup_names_cannot_escape_the_backup_folder(): void
+    {
+        $this->expectException(UpdateException::class);
+
+        $this->updater()->backupPath('../../.env');
+    }
+
+    public function test_admin_flow_check_install_finalize(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $this->fakeGitHub($this->package());
+
+        $this->actingAs($admin)->get(route('admin.updates.index'))->assertOk()->assertSee('v0.1.0');
+        $this->actingAs($admin)->post(route('admin.updates.check'))->assertSessionHas('status', 'Version 0.2.0 is available.');
+        $this->actingAs($admin)->get(route('admin.updates.index'))->assertOk()->assertSee('Faster calendar')->assertSee('Install update');
+
+        $this->actingAs($admin)->post(route('admin.updates.install'), ['confirm_version' => 'wrong'])->assertSessionHasErrors('confirm_version');
+        $this->assertSame('old', file_get_contents($this->base.'/artisan'));
+
+        $this->actingAs($admin)->post(route('admin.updates.install'), ['confirm_version' => '0.2.0'])->assertRedirect(route('admin.updates.index'));
+        $this->actingAs($admin)->get(route('admin.updates.index'))->assertSee('Finishing update to 0.2.0');
+
+        $this->actingAs($admin)->post(route('admin.updates.finalize'))->assertSessionHas('status');
+        $this->assertNull($this->updater()->pendingFinalize());
+    }
+
+    public function test_update_settings_store_token_encrypted(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+
+        $this->actingAs($admin)->put(route('admin.updates.settings'), ['repository' => 'bad repo'])->assertSessionHasErrors('repository');
+
+        $this->actingAs($admin)->put(route('admin.updates.settings'), [
+            'repository' => 'acme/socialxtra-fork', 'github_token' => 'github_pat_secret', 'auto_install' => '1',
+        ])->assertSessionHas('status');
+
+        $settings = app(Settings::class);
+        $settings->flush();
+        $this->assertSame('acme/socialxtra-fork', $this->updater()->repository());
+        $this->assertSame('github_pat_secret', $settings->get('updates.github_token'));
+        $this->assertTrue($settings->bool('updates.auto_install'));
+        $this->assertDatabaseMissing('settings', ['value' => 'github_pat_secret']);
+    }
+
+    public function test_regular_users_cannot_use_updater(): void
+    {
+        [$user] = $this->ownerWithWorkspace();
+
+        $this->actingAs($user)->get(route('admin.updates.index'))->assertForbidden();
+        $this->actingAs($user)->post(route('admin.updates.install'), ['confirm_version' => '0.2.0'])->assertForbidden();
+        $this->actingAs($user)->post(route('admin.updates.restore'), ['backup' => 'x'])->assertForbidden();
+    }
+
+    public function test_scheduled_check_only_installs_when_auto_update_is_on(): void
+    {
+        $this->fakeGitHub($this->package());
+
+        $this->artisan('socialxtra:update', ['--check' => true])->assertSuccessful();
+        $this->assertSame('old', file_get_contents($this->base.'/artisan'));
+
+        app(Settings::class)->set('updates.auto_install', true);
+        $this->artisan('socialxtra:update', ['--check' => true])->assertSuccessful();
+        $this->assertSame('new', file_get_contents($this->base.'/artisan'));
+
+        $this->artisan('socialxtra:update', ['--finalize' => true])->assertSuccessful();
+        $this->assertNull($this->updater()->pendingFinalize());
+    }
+}

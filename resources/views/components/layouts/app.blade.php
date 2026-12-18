@@ -19,6 +19,7 @@
         [__('Platform'), [
             ['admin.settings.edit', __('Settings'), 'cog', 'admin.settings.*'],
             ['admin.system', __('System health'), 'server', 'admin.system'],
+            ['admin.updates.index', __('Updates'), 'arrow-path', 'admin.updates.*'],
             ['admin.audit', __('Audit logs'), 'shield', 'admin.audit'],
         ]],
     ] : [
@@ -195,6 +196,21 @@
             </div>
         </div>
     </header>
+
+    @if ($isAdmin && ! request()->routeIs('admin.updates.*'))
+        @php $updater = app(\App\Support\Updates\Updater::class); @endphp
+        @if ($updater->pendingFinalize())
+            <div class="bg-amber-500 px-4 py-2 text-center text-sm text-white">
+                {{ __('An update is waiting to be finished. The site is in maintenance mode.') }}
+                <a href="{{ route('admin.updates.index') }}" class="font-semibold underline">{{ __('Finish update') }}</a>
+            </div>
+        @elseif ($updater->updateAvailable())
+            <div class="bg-brand-600 px-4 py-2 text-center text-sm text-white">
+                {{ __('Version :version is available.', ['version' => $updater->latest()->version]) }}
+                <a href="{{ route('admin.updates.index') }}" class="font-semibold underline">{{ __('View update') }}</a>
+            </div>
+        @endif
+    @endif
 
     @if ($ws && ! $isAdmin && ! $ws->hasActiveAccess())
         <div class="bg-rose-600 px-4 py-2 text-center text-sm text-white">

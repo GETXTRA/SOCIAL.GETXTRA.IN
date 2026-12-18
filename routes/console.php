@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\ExpireTrials;
+use App\Console\Commands\UpdateCommand;
 use App\Support\Settings;
 use Illuminate\Support\Facades\Schedule;
 
@@ -20,6 +21,11 @@ Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
     ->withoutOverlapping(5);
 
 Schedule::command(ExpireTrials::class)->hourly();
+
+// Software updates: check GitHub daily (installs only if auto-update is on),
+// and finish any applied update in a fresh process with the new code.
+Schedule::command(UpdateCommand::class, ['--check'])->dailyAt('03:30')->withoutOverlapping(30);
+Schedule::command(UpdateCommand::class, ['--finalize'])->everyMinute()->withoutOverlapping(15);
 Schedule::command('queue:prune-failed --hours=720')->daily();
 Schedule::command('auth:clear-resets')->daily();
 Schedule::command('model:prune')->daily();

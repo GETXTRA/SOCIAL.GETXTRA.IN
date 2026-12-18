@@ -166,6 +166,16 @@ Route::middleware('auth')->group(function () {
         Route::post('system/cache', [Admin\SystemController::class, 'clearCache'])->name('system.cache');
         Route::post('system/failed-jobs/retry', [Admin\SystemController::class, 'retryFailedJobs'])->name('system.retry');
 
+        Route::prefix('updates')->name('updates.')->controller(Admin\UpdateController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('check', 'check')->middleware('throttle:10,1')->name('check');
+            Route::post('install', 'install')->middleware('throttle:3,10')->name('install');
+            Route::post('finalize', 'finalize')->name('finalize');
+            Route::put('settings', 'settings')->name('settings');
+            Route::post('restore', 'restore')->middleware('throttle:3,10')->name('restore');
+            Route::get('backups/{backup}', 'download')->name('backup');
+        });
+
         Route::get('audit-logs', [Admin\AuditLogController::class, 'index'])->name('audit');
         Route::get('messages', [Admin\InboxController::class, 'messages'])->name('messages');
         Route::get('data-deletion', [Admin\InboxController::class, 'deletions'])->name('deletions');
