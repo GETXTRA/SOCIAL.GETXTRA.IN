@@ -1,20 +1,21 @@
 # Meta App setup and App Review
 
-SocialXTRA uses a single Meta app that you own. Until Meta approves each permission (Advanced Access), the features that depend on it only work for people with a role on the app: admins, developers and testers.
+SocialXTRA uses a single Meta app that you own. **For personal use you do not need App Review:** as the app's admin, every permission works for the Pages and Instagram accounts you manage, even while the app is in Development mode. App Review (Advanced Access) is only needed if people without a role on your app will connect their own accounts.
 
 ## 1. Create the app
 
 1. Go to [developers.facebook.com/apps](https://developers.facebook.com/apps) → **Create app** → type **Business**.
-2. Add these products: **Facebook Login for Business**, **Instagram** (the API setup with Facebook Login), **Webhooks**, and later **Messenger** and **WhatsApp**.
+2. Add the product **Facebook Login for Business**. Under its **Settings**, add the Valid OAuth Redirect URI shown in SocialXTRA → App settings → Meta API (`https://YOUR-DOMAIN/accounts/callback`).
+   - Under **Configurations → Create configuration**: choose **User access token**, and select the permissions `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `business_management`, `instagram_basic` and `instagram_content_publish`. Copy the **Configuration ID**.
 3. Under **App settings → Basic**, fill in:
    - Privacy Policy URL: `https://YOUR-DOMAIN/privacy-policy`
    - Terms of Service URL: `https://YOUR-DOMAIN/terms`
    - User data deletion: choose **Data deletion callback URL** and enter `https://YOUR-DOMAIN/meta/data-deletion`
    - App icon (1024×1024), category and contact email
-4. Copy the **App ID** and **App secret** into **SocialXTRA → Admin → Settings → Meta API**.
-5. Complete **Business Verification** in Meta Business Manager. It is required for Advanced Access and for Ads.
+4. Copy the **App ID**, **App secret** and **Configuration ID** into **SocialXTRA → App settings → Meta API**, then go to **Accounts → Connect with Facebook**.
+5. Business Verification in Meta Business Manager is only needed for Advanced Access (other people's accounts) and for Ads.
 
-The data deletion callback is already implemented in Phase 1. It verifies Meta's `signed_request` with your app secret, records the request and returns the status URL and confirmation code that Meta expects.
+The data deletion callback verifies Meta's `signed_request` with your app secret, deletes that Facebook login and every account imported through it, and returns the status URL and confirmation code that Meta expects.
 
 ## 2. Permissions by feature
 

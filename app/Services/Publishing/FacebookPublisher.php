@@ -3,7 +3,6 @@
 namespace App\Services\Publishing;
 
 use App\Models\Media;
-use App\Models\Post;
 use App\Models\PostTarget;
 use App\Services\Meta\Graph;
 use App\Services\Meta\GraphException;

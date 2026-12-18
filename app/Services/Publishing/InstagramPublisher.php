@@ -40,7 +40,6 @@ class InstagramPublisher
             case 'ERROR':
             case 'EXPIRED':
                 throw new GraphException(__('Instagram could not process the media: :status', ['status' => $status['status'] ?? $status['status_code']]));
-
             default:
                 return PublishResult::processing($containerId, 30);
         }

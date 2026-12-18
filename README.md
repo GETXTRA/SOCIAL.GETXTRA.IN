@@ -12,7 +12,7 @@ The product is being delivered in phases. Each phase is a working, tested releas
 | Phase | Scope | Status |
 |---|---|---|
 | **1. Foundation** | Installer, login + 2FA, onboarding, dashboard, admin (settings, system health, updates, audit logs), Meta data-deletion callback, Privacy/Terms/Data Deletion pages, Hindi UI | ✅ Done |
-| 2. Meta connection & publishing | Meta OAuth, Pages/IG accounts, token encryption & refresh, publishing all formats, calendar, drafts, approvals, retries, media library | Planned |
+| **2. Meta connection & publishing** | Facebook Login for Business, Pages + Instagram accounts, encrypted tokens, daily token check, media library, posts/carousels/videos/Reels/Stories, first comment, multi-account, scheduling, recurring posts, drafts, retries, history, drag-and-drop calendar | ✅ Done |
 | 3. AI Content Studio | Multi-provider AI (OpenAI, Gemini, Claude), captions, hashtags, scripts, festival/product posts, brand voice | Planned |
 | 4. Inbox & messaging automation | Webhooks, unified inbox, AI/keyword replies, comment-to-DM, FAQ, business hours, handover | Planned |
 | 6. Analytics & reports | Insights, best time to post, PDF/CSV reports | Planned |
@@ -66,6 +66,14 @@ npm install && npm run dev
 php artisan serve
 php artisan test
 ```
+
+## Connecting Facebook and Instagram
+
+1. Follow [docs/META_APP_REVIEW.md](docs/META_APP_REVIEW.md) to create your Meta app, then paste the App ID, App Secret and (recommended) the Login for Business configuration ID into **App settings → Meta API**.
+2. Open **Accounts → Connect with Facebook**, then select your Pages and their Instagram accounts.
+3. Create posts under **New post**. Scheduled posts are published by the cron job. Meta downloads photos and videos from `https://YOUR-DOMAIN/m/...`, so the site must be reachable over HTTPS and `APP_URL` in `.env` must be your real `https://` address.
+
+Limits that come from Meta: Instagram needs a Business or Creator account linked to a Page; at most 100 API posts per Instagram account per 24 hours; Reels 3 s–15 min; Stories need a Business account; posting to personal Facebook profiles isn't possible. Videos are not transcoded (shared hosting has no ffmpeg), so upload MP4 (H.264/AAC).
 
 ## Architecture notes
 
