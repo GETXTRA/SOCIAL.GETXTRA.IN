@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Middleware\CheckMaintenanceMode;
-use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureEmailVerifiedIfRequired;
+use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureNotSuspended;
 use App\Http\Middleware\EnsureOnboarded;
 use App\Http\Middleware\EnsureSuperAdmin;
