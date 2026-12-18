@@ -1,14 +1,19 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\Auth;
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MetaDataDeletionController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\PostController;
+use App\Http\Controllers\PublicMediaController;
 use App\Http\Controllers\Settings;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +46,12 @@ Route::controller(LegalController::class)->group(function () {
 });
 
 Route::post('locale', LocaleController::class)->name('locale');
+
+// Public media URLs that Meta downloads photos and videos from when publishing.
+Route::get('m/{uuid}/{file}', PublicMediaController::class)
+    ->whereUuid('uuid')
+    ->where('file', '(file\.(jpg|mp4|mov)|ig\.jpg)')
+    ->name('media.public');
 
 // Meta "Data Deletion Request Callback" URL (configure in the Meta App dashboard).
 Route::post('meta/data-deletion', MetaDataDeletionController::class)
@@ -101,6 +112,24 @@ Route::middleware(['auth', 'workspace'])->group(function () {
     Route::middleware('onboarded')->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::post('tour/complete', [DashboardController::class, 'completeTour'])->name('tour.complete');
+
+        Route::get('accounts', [AccountController::class, 'index'])->name('accounts.index');
+        Route::get('accounts/connect', [AccountController::class, 'connect'])->name('accounts.connect');
+        Route::get('accounts/callback', [AccountController::class, 'callback'])->name('accounts.callback');
+        Route::post('accounts/connections/{connection}/sync', [AccountController::class, 'sync'])->middleware('throttle:10,1')->name('accounts.sync');
+        Route::delete('accounts/{account}', [AccountController::class, 'destroy'])->name('accounts.destroy');
+
+        Route::get('media', [MediaController::class, 'index'])->name('media.index');
+        Route::post('media', [MediaController::class, 'store'])->middleware('throttle:30,1')->name('media.store');
+        Route::get('media/{media}/preview', [MediaController::class, 'preview'])->name('media.preview');
+        Route::delete('media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
+
+        Route::resource('posts', PostController::class);
+        Route::post('posts/{post}/retry', [PostController::class, 'retry'])->name('posts.retry');
+        Route::post('posts/{post}/duplicate', [PostController::class, 'duplicate'])->name('posts.duplicate');
+
+        Route::get('calendar', [CalendarController::class, 'index'])->name('calendar.index');
+        Route::patch('calendar/{post}', [CalendarController::class, 'reschedule'])->name('calendar.reschedule');
 
         Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('profile', [Settings\ProfileController::class, 'edit'])->name('profile');

@@ -28,6 +28,7 @@ class SettingsController extends Controller
             'brand_name' => ['required', 'string', 'max:100'],
             'maintenance_message' => ['nullable', 'string', 'max:500'],
             'meta_app_id' => ['nullable', 'string', 'max:50', 'regex:/^\d*$/'],
+            'meta_login_config_id' => ['nullable', 'string', 'max:50', 'regex:/^\d*$/'],
             'meta_app_secret' => ['nullable', 'string', 'max:100'],
             'meta_graph_version' => ['nullable', 'string', 'max:10', 'regex:/^v\d+\.\d+$/'],
             'meta_webhook_verify_token' => ['nullable', 'string', 'max:100'],
@@ -38,6 +39,7 @@ class SettingsController extends Controller
             'maintenance.enabled' => $request->boolean('maintenance_enabled'),
             'maintenance.message' => $data['maintenance_message'] ?? null,
             'meta.app_id' => $data['meta_app_id'] ?? null,
+            'meta.login_config_id' => $data['meta_login_config_id'] ?? null,
             'meta.graph_version' => $data['meta_graph_version'] ?? 'v23.0',
         ];
 

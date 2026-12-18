@@ -17,11 +17,13 @@
 
         <div x-show="tab === 'meta'" class="max-w-4xl space-y-6">
             <div class="card space-y-4 p-6">
-                <p class="text-sm text-slate-500">{{ __('Create an app at developers.facebook.com (type: Business), add “Facebook Login for Business”, “Instagram Graph API” and “Webhooks”, then paste its credentials here. Publishing and inbox features use these from Phase 2.') }}</p>
+                <p class="text-sm text-slate-500">{{ __('Create an app at developers.facebook.com (type: Business), add “Facebook Login for Business”, then paste its credentials here. You are the app’s admin, so publishing to your own Pages and Instagram works without Meta App Review.') }}</p>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-field name="meta_app_id" :label="__('App ID')" :value="$s->get('meta.app_id')" inputmode="numeric" />
                     <x-field name="meta_app_secret" type="password" :label="__('App secret')" autocomplete="new-password" :placeholder="$secretsSet['meta.app_secret'] ? '••••••••' : ''" :help="__('Leave empty to keep the saved secret. Stored encrypted.')" />
                 </div>
+                <x-field name="meta_login_config_id" :label="__('Login for Business configuration ID (recommended)')" :value="$s->get('meta.login_config_id')" inputmode="numeric"
+                         :help="__('Facebook Login for Business → Configurations → Create: token type “User access token”, with the permissions listed below. Leave empty to request permissions directly.')" />
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-field name="meta_graph_version" :label="__('Graph API version')" :value="$s->get('meta.graph_version', config('meta.graph_version'))" placeholder="v23.0" />
                     <x-field name="meta_webhook_verify_token" type="password" :label="__('Webhook verify token')" autocomplete="new-password" :placeholder="$secretsSet['meta.webhook_verify_token'] ? '••••••••' : ''" />
@@ -29,6 +31,7 @@
                 <div class="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800/50">
                     <p class="font-semibold">{{ __('URLs for your Meta app settings') }}</p>
                     <dl class="mt-2 space-y-1 text-xs">
+                        <div><dt class="inline text-slate-500">{{ __('Valid OAuth Redirect URI') }}:</dt> <dd class="inline font-mono break-all">{{ route('accounts.callback') }}</dd></div>
                         <div><dt class="inline text-slate-500">{{ __('Privacy Policy URL') }}:</dt> <dd class="inline font-mono break-all">{{ route('legal.privacy') }}</dd></div>
                         <div><dt class="inline text-slate-500">{{ __('Terms of Service URL') }}:</dt> <dd class="inline font-mono break-all">{{ route('legal.terms') }}</dd></div>
                         <div><dt class="inline text-slate-500">{{ __('Data Deletion Callback URL') }}:</dt> <dd class="inline font-mono break-all">{{ route('meta.data-deletion') }}</dd></div>

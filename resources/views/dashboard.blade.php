@@ -4,10 +4,10 @@
     </x-page-header>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="stats">
-        <x-stat :label="__('Social accounts')" value="0" icon="link" :hint="__('Connecting accounts arrives in Phase 2')" />
-        <x-stat :label="__('Scheduled posts')" value="0" icon="calendar" :hint="__('Phase 2')" />
-        <x-stat :label="__('Messages')" value="0" icon="chat" :hint="__('Phase 4')" />
-        <x-stat :label="__('Automations')" value="0" icon="bolt" :hint="__('Phase 7')" />
+        <x-stat :label="__('Connected accounts')" :value="$stats['accounts']" icon="link" :hint="$stats['needsReconnect'] ? __(':count need reconnecting', ['count' => $stats['needsReconnect']]) : null" />
+        <x-stat :label="__('Scheduled posts')" :value="$stats['scheduled']" icon="calendar" />
+        <x-stat :label="__('Published (7 days)')" :value="$stats['publishedWeek']" icon="check-circle" />
+        <x-stat :label="__('Failed (7 days)')" :value="$stats['failed']" icon="exclamation" />
     </div>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-3">
@@ -37,21 +37,21 @@
         </div>
 
         <div class="card p-6">
-            <h2 class="font-semibold text-slate-900 dark:text-white">{{ __('Coming next') }}</h2>
-            <ul class="mt-4 space-y-4 text-sm">
-                @foreach ([
-                    ['calendar', __('Publishing and calendar'), __('Connect Pages and Instagram, schedule every format.')],
-                    ['sparkles', __('AI Content Studio'), __('Captions, hashtags and scripts in your brand voice.')],
-                    ['chat', __('Unified inbox'), __('DMs and comments with AI replies.')],
-                ] as [$icon, $heading, $text])
-                    <li class="flex gap-3">
-                        <span class="rounded-lg bg-brand-50 p-2 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300"><x-icon :name="$icon" class="size-4" /></span>
-                        <div>
-                            <p class="font-medium text-slate-900 dark:text-white">{{ $heading }}</p>
-                            <p class="text-slate-500">{{ $text }}</p>
-                        </div>
+            <div class="flex items-center justify-between">
+                <h2 class="font-semibold text-slate-900 dark:text-white">{{ __('Up next') }}</h2>
+                <a href="{{ route('calendar.index') }}" class="text-sm text-brand-600 hover:underline dark:text-brand-400">{{ __('Calendar') }}</a>
+            </div>
+            <ul class="mt-4 space-y-3 text-sm">
+                @forelse ($upcoming as $post)
+                    <li>
+                        <a href="{{ route('posts.show', $post) }}" class="block hover:underline">
+                            <span class="font-medium">{{ $post->scheduled_at->copy()->setTimezone($workspace->timezone)->translatedFormat('D d M, H:i') }}</span>
+                            <span class="block truncate text-slate-500">{{ $post->excerpt(60) }}</span>
+                        </a>
                     </li>
-                @endforeach
+                @empty
+                    <li class="text-slate-500">{{ __('Nothing scheduled.') }} <a href="{{ route('posts.create') }}" class="text-brand-600 hover:underline">{{ __('Create a post') }}</a></li>
+                @endforelse
             </ul>
         </div>
     </div>

@@ -6,13 +6,15 @@
     $nav = [
         [__('Workspace'), [
             ['dashboard', __('Dashboard'), 'home', 'dashboard'],
-            [null, __('Calendar'), 'calendar', null, 'Phase 2'],
-            [null, __('Publishing'), 'megaphone', null, 'Phase 2'],
+            ['posts.create', __('New post'), 'plus', 'posts.create'],
+            ['calendar.index', __('Calendar'), 'calendar', 'calendar.*'],
+            ['posts.index', __('Posts'), 'megaphone', 'posts.index'],
             [null, __('AI Studio'), 'sparkles', null, 'Phase 3'],
             [null, __('Inbox'), 'chat', null, 'Phase 4'],
             [null, __('Automations'), 'bolt', null, 'Phase 7'],
             [null, __('Analytics'), 'chart', null, 'Phase 6'],
-            [null, __('Media library'), 'photo', null, 'Phase 2'],
+            ['media.index', __('Media library'), 'photo', 'media.*'],
+            ['accounts.index', __('Accounts'), 'link', 'accounts.*'],
         ]],
         [__('Settings'), [
             ['settings.workspace', __('Brand'), 'building', 'settings.workspace'],

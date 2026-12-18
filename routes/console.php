@@ -1,5 +1,7 @@
 <?php
 
+use App\Console\Commands\CheckSocialAccounts;
+use App\Console\Commands\PublishDuePosts;
 use App\Console\Commands\UpdateCommand;
 use App\Support\Settings;
 use Illuminate\Support\Facades\Schedule;
@@ -13,6 +15,10 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::call(fn () => app(Settings::class)->set('system.cron_last_run', now()->toIso8601String()))
     ->name('cron-heartbeat')
     ->everyMinute();
+
+// Publishing: start due posts, then the queue worker below publishes them.
+Schedule::command(PublishDuePosts::class)->everyMinute()->withoutOverlapping(5);
+Schedule::command(CheckSocialAccounts::class)->dailyAt('04:10');
 
 // Shared hosting has no supervisor, so drain the database queue from cron.
 Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\DataDeletionRequest;
+use App\Models\MetaConnection;
+use App\Models\SocialAccount;
+use Illuminate\Support\Facades\DB;
 use App\Support\MetaSignedRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,8 +17,8 @@ use Illuminate\Http\Request;
  * settings. We verify the signature with the app secret, record the request and
  * respond with a status URL and confirmation code, as Meta requires.
  *
- * Phase 2 adds the job that deletes the connected Page/Instagram tokens and data
- * for this app-scoped user id.
+ * The connection (user token) and every Page/Instagram account imported
+ * through it are deleted immediately.
  */
 class MetaDataDeletionController extends Controller
 {
@@ -27,10 +30,22 @@ class MetaDataDeletionController extends Controller
             return response()->json(['error' => 'Invalid signed_request'], 400);
         }
 
+        $metaUserId = (string) $payload['user_id'];
+
+        $removed = DB::transaction(function () use ($metaUserId) {
+            $connections = MetaConnection::withoutGlobalScopes()->where('meta_user_id', $metaUserId)->pluck('id');
+            $accounts = SocialAccount::withoutGlobalScopes()->whereIn('meta_connection_id', $connections)->delete();
+            MetaConnection::withoutGlobalScopes()->whereIn('id', $connections)->delete();
+
+            return $accounts;
+        });
+
         $deletion = DataDeletionRequest::create([
             'source' => 'meta_callback',
-            'meta_user_id' => (string) $payload['user_id'],
-            'status' => 'pending',
+            'meta_user_id' => $metaUserId,
+            'status' => 'completed',
+            'completed_at' => now(),
+            'notes' => "Removed Meta login and {$removed} connected account(s).",
         ]);
 
         return response()->json([

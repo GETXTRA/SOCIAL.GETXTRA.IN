@@ -19,7 +19,7 @@ class CheckMaintenanceMode
             return $next($request);
         }
 
-        if ($request->user()?->is_super_admin || $request->is('login', 'logout', 'two-factor-challenge', 'install/*', 'webhooks/*', 'meta/*')) {
+        if ($request->user()?->is_super_admin || $request->is('login', 'logout', 'two-factor-challenge', 'install/*', 'webhooks/*', 'meta/*', 'm/*')) {
             return $next($request);
         }
 
