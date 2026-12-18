@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\DataDeletionRequest;
 use App\Models\MetaConnection;
 use App\Models\SocialAccount;
-use Illuminate\Support\Facades\DB;
 use App\Support\MetaSignedRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Meta Data Deletion Request Callback.

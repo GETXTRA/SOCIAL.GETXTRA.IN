@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 class Post extends Model
 {
@@ -99,6 +100,6 @@ class Post extends Model
 
     public function excerpt(int $length = 80): string
     {
-        return \Illuminate\Support\Str::limit((string) $this->caption, $length) ?: __('(no caption)');
+        return Str::limit((string) $this->caption, $length) ?: __('(no caption)');
     }
 }
