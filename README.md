@@ -40,7 +40,21 @@ The product is being delivered in phases. Each phase is a working, tested releas
    ```
    This runs scheduled tasks and works through the database queue, so no supervisor is needed.
 
-After an update, open **Admin → System health** and click **Run migrations** if any are pending.
+## Software updates (GitHub Releases)
+
+Installed sites update themselves from GitHub Releases of `GETXTRA/SOCIAL.GETXTRA.IN`. Admins can change the repository, and add a token for private repos, in **Admin → Updates**.
+
+**Publishing a release**
+1. Bump `'version'` in `config/socialxtra.php` (for example `0.2.0`) and merge to `main`.
+2. Tag the release: `git tag v0.2.0 && git push origin v0.2.0` (or create the release with that tag in the GitHub UI).
+3. The **Release** workflow runs the tests, builds the package and publishes `socialxtra-cpanel.zip` with its `.sha256` file. It refuses to publish if the tag doesn't match the version in the config.
+
+**Installing on a site**
+- The cron job checks for new releases daily at 03:30 and notifies super admins. You can also click **Check now** in Admin → Updates.
+- **Install update** puts the site into maintenance mode (super admins keep access), saves a code backup, downloads and verifies the zip, and replaces the files. It then runs the migrations in a fresh request so the new code is loaded.
+- `.env`, `storage/`, `public/storage` and uploads are never overwritten. The last 3 code backups are kept and can be downloaded or restored with one click. A restore does not revert database migrations, so back up your database before major updates.
+- **Install automatically** is off by default. When it's on, the daily check also installs new releases.
+- From the command line: `php artisan socialxtra:update`, `--check` and `--finalize`.
 
 ## Local development
 
