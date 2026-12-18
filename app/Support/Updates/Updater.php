@@ -92,9 +92,30 @@ class Updater
         return $latest !== null && version_compare($latest->version, $this->currentVersion(), '>');
     }
 
+    /**
+     * Version waiting for finalize(): set by install(), or detected when a
+     * new package was extracted by hand (cPanel File Manager) and its files
+     * are all in place.
+     */
     public function pendingFinalize(): ?string
     {
-        return $this->settings->get('updates.pending_finalize');
+        if ($pending = $this->settings->get('updates.pending_finalize')) {
+            return $pending;
+        }
+
+        $current = $this->currentVersion();
+
+        if ($this->settings->get('updates.installed_version') === $current || ! is_file($this->basePath.'/'.self::MANIFEST)) {
+            return null;
+        }
+
+        foreach (file($this->basePath.'/'.self::MANIFEST, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $file) {
+            if (! $this->isPreserved($file) && ! is_file($this->basePath.'/'.$file)) {
+                return null; // extraction still in progress or incomplete
+            }
+        }
+
+        return $current;
     }
 
     /**
@@ -167,6 +188,11 @@ class Updater
             $this->assertDiskSpace($release->assetSize);
 
             $this->download($release->assetApiUrl, $zipPath);
+
+            if ($release->assetSize > 0 && filesize($zipPath) !== $release->assetSize) {
+                throw new UpdateException(__('Download incomplete: got :got bytes, expected :expected.', ['got' => filesize($zipPath), 'expected' => $release->assetSize]));
+            }
+
             $this->verifyChecksum($release, $zipPath);
 
             File::deleteDirectory($staging);
@@ -221,6 +247,7 @@ class Updater
             'updates.pending_finalize' => null,
             'updates.last_error' => null,
             'updates.installed_at' => now()->toIso8601String(),
+            'updates.installed_version' => $this->currentVersion(),
         ]);
         $this->leaveMaintenance();
 
@@ -293,10 +320,15 @@ class Updater
 
     // ---------------------------------------------------------------------
 
-    private function github(): PendingRequest
+    /**
+     * The Accept header is set once here: withHeaders() merges rather than
+     * replaces, and GitHub returns JSON metadata instead of the file when
+     * both JSON and octet-stream are listed.
+     */
+    private function github(string $accept = 'application/vnd.github+json'): PendingRequest
     {
         $request = Http::withHeaders([
-            'Accept' => 'application/vnd.github+json',
+            'Accept' => $accept,
             'X-GitHub-Api-Version' => '2022-11-28',
             'User-Agent' => 'SocialXTRA-Updater/'.$this->currentVersion(),
         ])->timeout(20)->retry(2, 500, throw: false);
@@ -319,8 +351,7 @@ class Updater
             throw new UpdateException(__('Refusing to download an update from an unexpected URL.'));
         }
 
-        $response = $this->github()
-            ->withHeaders(['Accept' => 'application/octet-stream'])
+        $response = $this->github('application/octet-stream')
             ->timeout(600)
             ->get($assetApiUrl);
 
@@ -345,7 +376,7 @@ class Updater
         $expected = $release->assetDigest;
 
         if ($release->checksumApiUrl) {
-            $response = $this->github()->withHeaders(['Accept' => 'application/octet-stream'])->get($release->checksumApiUrl);
+            $response = $this->github('application/octet-stream')->get($release->checksumApiUrl);
             if ($response->successful() && preg_match('/\b([a-f0-9]{64})\b/i', $response->body(), $m)) {
                 $expected = strtolower($m[1]);
             }
@@ -613,6 +644,10 @@ class Updater
     private function leaveMaintenance(): void
     {
         $was = $this->settings->get('updates.maintenance_was');
+
+        if ($was === null) {
+            return; // the updater did not turn maintenance on
+        }
 
         $this->settings->setMany([
             'maintenance.enabled' => $was === '1',

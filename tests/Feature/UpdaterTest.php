@@ -112,9 +112,20 @@ class UpdaterTest extends TestCase
                     ['name' => 'socialxtra-cpanel.zip.sha256', 'url' => self::API.'/releases/assets/2', 'size' => 90],
                 ],
             ], $release)),
-            self::API.'/releases/assets/1' => Http::response($bytes),
-            self::API.'/releases/assets/2' => Http::response($checksum.'  socialxtra-cpanel.zip'),
+            self::API.'/releases/assets/1' => fn ($request) => self::asset($request, $bytes, ['name' => 'socialxtra-cpanel.zip', 'digest' => 'sha256:'.hash('sha256', $bytes)]),
+            self::API.'/releases/assets/2' => fn ($request) => self::asset($request, $checksum.'  socialxtra-cpanel.zip', ['name' => 'socialxtra-cpanel.zip.sha256']),
         ]);
+    }
+
+    /**
+     * Like GitHub: the raw file only when Accept is exactly octet-stream,
+     * otherwise the asset's JSON metadata.
+     */
+    private static function asset($request, string $bytes, array $metadata)
+    {
+        return $request->header('Accept') === ['application/octet-stream']
+            ? Http::response($bytes)
+            : Http::response($metadata);
     }
 
     private function updater(): Updater
@@ -218,6 +229,43 @@ class UpdaterTest extends TestCase
         $this->updater()->finalize();
 
         $this->assertFileExists($this->base.'/app/Old.php');
+    }
+
+    public function test_download_requests_raw_file_from_github(): void
+    {
+        $this->fakeGitHub($this->package());
+        $this->updater()->install($this->updater()->check());
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/releases/assets/1') && $request->header('Accept') === ['application/octet-stream']);
+        $this->assertSame('new', file_get_contents($this->base.'/artisan'));
+    }
+
+    public function test_finalize_keeps_maintenance_mode_the_admin_turned_on(): void
+    {
+        app(Settings::class)->set('maintenance.enabled', true);
+        app(Settings::class)->set('updates.pending_finalize', '0.1.0');
+
+        $this->updater()->finalize();
+
+        $this->assertTrue(app(Settings::class)->bool('maintenance.enabled'));
+    }
+
+    public function test_manual_upload_is_detected_and_finalized(): void
+    {
+        $this->assertNull($this->updater()->pendingFinalize());
+
+        // Simulate extracting a package by hand: manifest present, files in place.
+        $this->writeFiles($this->base, [Updater::MANIFEST => "artisan\ncomposer.json\nconfig/socialxtra.php\npublic/index.php\nvendor/autoload.php\napp/New.php\nmissing/file.php"]);
+        $this->assertNull($this->updater()->pendingFinalize(), 'incomplete extraction must wait');
+
+        $this->writeFiles($this->base, ['app/New.php' => 'new', 'missing/file.php' => 'x']);
+        $this->assertSame('0.1.0', $this->updater()->pendingFinalize());
+
+        $this->artisan('socialxtra:update', ['--finalize' => true])->assertSuccessful();
+
+        $this->assertNull($this->updater()->pendingFinalize());
+        $this->assertFileDoesNotExist($this->base.'/app/Old.php');
+        $this->assertFileExists($this->base.'/app/New.php');
     }
 
     public function test_checksum_mismatch_is_rejected_and_nothing_changes(): void

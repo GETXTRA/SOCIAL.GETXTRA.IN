@@ -22,7 +22,7 @@ return [
     | Bump this for every release. The release workflow refuses to publish a
     | tag that does not match it, and the updater compares against it.
     */
-    'version' => '0.2.0',
+    'version' => '0.2.1',
 
     /*
     | Software updates are installed from GitHub Releases of this repository.

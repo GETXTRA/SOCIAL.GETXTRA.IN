@@ -130,7 +130,10 @@ class InstallController extends Controller
             ]);
             $admin->forceFill(['is_super_admin' => true, 'email_verified_at' => now()])->save();
 
-            $settings->set('brand.name', $data['site_name']);
+            $settings->setMany([
+                'brand.name' => $data['site_name'],
+                'updates.installed_version' => config('socialxtra.version'),
+            ]);
         });
 
         return $this->finish($request);
