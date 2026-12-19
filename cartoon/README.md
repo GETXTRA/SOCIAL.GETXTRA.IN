@@ -1,0 +1,39 @@
+# Auto Cartoon Video Maker (Kiro)
+
+Topic do, aur GitHub apne aap 9:16 cartoon video bana dega (YouTube Shorts / Instagram Reels). Sirf **Kiro API key** chahiye.
+
+1. **Kahani:** Kiro likhta hai (scenes, narration, caption, hashtags).
+2. **Cartoon chitra:** Kiro har scene SVG drawing ke roop mein banata hai. Pehle scene ka character design har scene mein dobara use hota hai.
+3. **Awaaz:** Piper, ek free open-source awaaz program jo GitHub par hi chalta hai (Hindi female/male, English). Koi key nahi lagti.
+4. **Video:** ffmpeg zoom/pan animation, fade transitions, Hindi subtitles aur optional music jodta hai.
+
+## Ek baar setup
+
+GitHub → repo → **Settings → Secrets and variables → Actions → New repository secret**
+
+- Name: `KIRO_API_KEY`
+- Value: app.kiro.dev → **API Keys** se banayi `ksk_…` key (Kiro Pro ya usse upar ka plan chahiye)
+
+## Video banana
+
+**Actions → Cartoon video → Run workflow** → topic likho → **Run workflow**.
+10–20 minute baad run kholo → **Artifacts → cartoon-video** download karo. Usme:
+
+- `video.mp4`
+- `thumbnail.jpg`
+- `caption.txt` (caption + hashtags)
+- `subtitles.srt`
+- `story.json`
+- `scenes/*.svg` (drawings, edit bhi kar sakte ho)
+
+## Roz apne aap
+
+`cartoon/topics.txt` mein topics likho aur `.github/workflows/cartoon-video.yml` mein `schedule:` wali do lines se `#` hata do.
+
+## Kharcha
+
+- **GitHub:** private repo mein 2000 minute/mahina free, public repo mein free.
+- **Kiro:** ek video = 1 kahani + har scene ki 1 drawing (6 scenes = 7 Kiro calls) aapke Kiro credits se.
+- **Piper aur ffmpeg:** free.
+
+Optional: `GEMINI_API_KEY` secret ho to `ART=gemini` se photo jaisi images bhi ban sakti hain.
