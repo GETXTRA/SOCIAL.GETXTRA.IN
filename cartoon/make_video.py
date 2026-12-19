@@ -802,7 +802,9 @@ def main(argv: list[str] | None = None) -> int:
         feel = emotion_track(segs, cast_ids)
         n = render_frames(rig, d, FPS, plan, speaker_at, loudness(wav, FPS, int(round(d * FPS)) + 1), frames_dir, W, H, feel)
         if idx == 1:
-            shutil.copy(frames_dir / "f00000.png", out / "thumbnail.png")
+            # 0.5 s in: characters settled and eyes open (frame 0 can fall on a blink)
+            pick = frames_dir / f"f{min(n - 1, int(FPS * 0.5)):05}.png"
+            shutil.copy(pick, out / "thumbnail.png")
         sounds = action_sounds(plan, d, {c.id: c.index for c in rig.chars}) + extra
         fx = audio.track(sounds, d, work / f"{name}-fx.wav", amb, seed=idx + 1)
         clip = work / f"{name}.mp4"
