@@ -135,11 +135,14 @@ class Character:
         if not self.parts.get("brow-left"):
             for side, cx in (("brow-left", x0 + w * 0.25), ("brow-right", x0 + w * 0.75)):
                 g = ET.SubElement(parent, SVG + "g", {"class": side, "data-pivot": f"{cx:.1f} {y0 - h * 0.3:.1f}"})
-                ET.SubElement(g, SVG + "path", {"d": f"M{cx - w * 0.16:.1f} {y0 - h * 0.3:.1f} L{cx + w * 0.16:.1f} {y0 - h * 0.3:.1f}",
-                                               "stroke": "#1f2937", "stroke-width": f"{max(5.0, h * 0.12):.1f}", "stroke-linecap": "round", "fill": "none"})
+                d = f"M{cx - w * 0.17:.1f} {y0 - h * 0.28:.1f} Q{cx:.1f} {y0 - h * 0.38:.1f} {cx + w * 0.17:.1f} {y0 - h * 0.28:.1f}"
+                sw = max(7.0, h * 0.16)
+                # light edge + dark brow: visible on light and dark faces
+                ET.SubElement(g, SVG + "path", {"d": d, "stroke": "#f8fafc", "stroke-width": f"{sw + 6:.1f}", "stroke-linecap": "round", "fill": "none", "opacity": "0.85"})
+                ET.SubElement(g, SVG + "path", {"d": d, "stroke": "#1f2937", "stroke-width": f"{sw:.1f}", "stroke-linecap": "round", "fill": "none"})
                 self.parts.setdefault(side, []).append(Part(g, "center"))
         if not self.parts.get("tear"):
-            tx, ty, r = x0 + w * 0.2, y1 + h * 0.1, max(6.0, h * 0.12)
+            tx, ty, r = x0 + w * 0.2, y1 + h * 0.15, max(12.0, h * 0.22)
             g = ET.SubElement(parent, SVG + "g", {"class": "tear", "data-pivot": f"{tx:.1f} {ty:.1f}"})
             ET.SubElement(g, SVG + "path", {"d": f"M{tx:.1f} {ty - r * 1.6:.1f} Q{tx + r:.1f} {ty:.1f} {tx:.1f} {ty + r:.1f} Q{tx - r:.1f} {ty:.1f} {tx:.1f} {ty - r * 1.6:.1f} Z",
                                            "fill": "#60a5fa", "stroke": "#1d4ed8", "stroke-width": "2"})

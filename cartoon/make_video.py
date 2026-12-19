@@ -840,8 +840,14 @@ def main(argv: list[str] | None = None) -> int:
     run(["ffmpeg", "-y", "-i", str(out / "thumbnail.png"), "-q:v", "3", str(out / "thumbnail.jpg")])
     (out / "thumbnail.png").unlink(missing_ok=True)
     run(["ffmpeg", "-y", "-ss", f"{starts[1] + 1:.2f}", "-i", str(video), "-frames:v", "1", str(out / "preview.jpg")])
-    if a.selftest:  # contact sheet: 12 moments of the video in one picture
+    if a.selftest:  # contact sheet + loudness check
+        r = subprocess.run(["ffmpeg", "-i", str(video), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+        log("audio: " + " ".join(re.findall(r"(mean_volume: \S+ dB|max_volume: \S+ dB)", r.stderr)))
+        if a.music != "off":
+            r = subprocess.run(["ffmpeg", "-i", str(music), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+            log("music: " + " ".join(re.findall(r"(mean_volume: \S+ dB)", r.stderr)))
         run(["ffmpeg", "-y", "-i", str(video), "-vf", f"fps=12/{total:.2f},scale=270:-1,tile=6x2", "-frames:v", "1", str(out / "contact.jpg")])
+        run(["ffmpeg", "-y", "-ss", f"{starts[2] + 3.2:.2f}", "-i", str(video), "-frames:v", "1", str(out / "face.jpg")])
     scenes_dir = out / "scenes"
     scenes_dir.mkdir(exist_ok=True)
     for i, svg in enumerate(svgs):
