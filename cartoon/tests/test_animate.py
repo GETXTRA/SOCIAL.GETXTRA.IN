@@ -49,6 +49,15 @@ class AnimateTest(unittest.TestCase):
         blink = self.rig.frame(0.05, 4, {}, None, 0)
         self.assertIn("scale(1.000 0.100)", transform(blink, "eyes"))
 
+    def test_listener_nods_and_speaker_gestures(self):
+        svg = mv.clean_svg(mv.SAMPLE_SVG.replace("</svg>", '<g id="char-b"><circle cx="200" cy="1300" r="80"/><g class="head" data-pivot="200 1250"><circle cx="200" cy="1200" r="50"/></g></g></svg>'))
+        rig = animate.Rig(svg)
+        frames = [rig.frame(t / 24, 4, {"crow": {"action": "idle"}, "b": {"action": "idle"}}, "crow", 0.8) for t in range(0, 24, 3)]
+        heads = {transform(f, "head") for f in frames}
+        arms = {transform(f, "arm-right") for f in frames}
+        self.assertGreater(len(heads), 2, "heads move while talking/listening")
+        self.assertGreater(len(arms), 2, "speaker gestures")
+
     def test_rig_without_parts_still_animates(self):
         svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="char-a"><circle cx="500" cy="1300" r="100"/></g></svg>'
         rig = animate.Rig(svg)

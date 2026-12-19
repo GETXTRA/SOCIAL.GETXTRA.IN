@@ -134,12 +134,14 @@ class Rig:
         return next((c for c in self.chars if c.id == cid), None)
 
     def frame(self, t: float, dur: float, plan: dict[str, dict], speaking: str | None, loud: float) -> str:
+        """speaking = id of the character talking right now (None = narrator or silence)."""
         for i, c in enumerate(self.clouds):
             c.set(dx=((18 + 6 * i) * t) % 400 - 40 * i)
         for i, s in enumerate(self.sway):
             s.set(rot=2.5 * math.sin(2 * math.pi * t / 2.4 + i))
         for c in self.chars:
-            pose(c, plan.get(c.id, {"action": "idle", "move": "none"}), t, dur, speaking == c.id, loud)
+            pose(c, plan.get(c.id, {"action": "idle", "move": "none"}), t, dur, speaking == c.id, loud,
+                 listening=speaking is not None and speaking != c.id)
         return ET.tostring(self.root, encoding="unicode")
 
 
@@ -148,7 +150,7 @@ def ease(p: float) -> float:
     return p * p * (3 - 2 * p)
 
 
-def pose(c: Character, plan: dict, t: float, dur: float, speaking: bool, loud: float) -> None:
+def pose(c: Character, plan: dict, t: float, dur: float, speaking: bool, loud: float, listening: bool = False) -> None:
     action, move = plan.get("action", "idle"), plan.get("move", "none")
     ph = c.index * 1.3
     dx = dy = rot = 0.0
@@ -202,9 +204,16 @@ def pose(c: Character, plan: dict, t: float, dur: float, speaking: bool, loud: f
             dy -= 12 * abs(s)
             limb.update({"leg-left": 20 * s, "leg-right": -20 * s})
 
+    calm = action in ("idle", "talk", "sit")
     if speaking:
         dy -= 3 * loud
         head += 3 * loud
+        if calm:  # talking with the hands
+            limb["arm-right"] = -35 + 22 * math.sin(2 * math.pi * t / 0.7)
+            limb["arm-left"] = 15 + 10 * math.sin(2 * math.pi * t / 0.9 + 1)
+    elif listening and calm:  # listener nods and leans in
+        head = 5 * max(0.0, math.sin(2 * math.pi * t / 1.2 + ph))
+        rot += 2.0
 
     c.body.set(dx=dx, dy=dy, rot=rot, sx=sx, sy=sy)
     for name, angle in limb.items():
@@ -254,11 +263,16 @@ def loudness(wav_path: Path, fps: int, frames: int) -> list[float]:
     return [min(1.0, v / (0.6 * peak)) for v in levels]
 
 
-def render(rig: Rig, dur: float, fps: int, plan: dict[str, dict], speaking: str | None, levels: list[float],
+def render(rig: Rig, dur: float, fps: int, plan: dict[str, dict], speaking, levels: list[float],
            folder: Path, width: int, height: int) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     frames = max(1, int(round(dur * fps)))
-    svgs = [rig.frame(i / fps, dur, plan, speaking, levels[i] if i < len(levels) else 0.0) for i in range(frames)]
+    def who(i: int) -> str | None:
+        if callable(speaking):
+            return speaking(i / fps)
+        return speaking
+
+    svgs = [rig.frame(i / fps, dur, plan, who(i), levels[i] if i < len(levels) else 0.0) for i in range(frames)]
 
     def one(i: int) -> None:
         out = folder / f"f{i:05}.png"

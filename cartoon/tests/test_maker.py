@@ -121,10 +121,24 @@ class MakerTest(unittest.TestCase):
                                "scenes": [{"speaker": "chiku", "narration": "Hi!", "image_prompt": "x", "actions": [{"character": "chiku", "action": "idle"}, {"character": "ghost", "action": "fly"}]},
                                           {"speaker": "someone", "narration": "Then...", "image_prompt": "y", "actions": [{"character": "chiku", "action": "teleport", "move": "enter_left"}]}]}, 6)
         self.assertEqual([c["id"] for c in s["cast"]], ["chiku"])
-        self.assertEqual(s["scenes"][0]["actions"], {"chiku": {"action": "talk", "move": "none"}}, "speaker who idles talks")
+        self.assertEqual(s["scenes"][0]["actions"], {"chiku": {"action": "idle", "move": "none"}})
+        self.assertEqual(s["scenes"][0]["lines"], [{"speaker": "chiku", "text": "Hi!", "voice_text": "Hi!"}], "old single-line format still works")
         self.assertEqual(s["scenes"][1]["speaker"], "narrator")
         self.assertEqual(s["scenes"][1]["actions"]["chiku"], {"action": "idle", "move": "enter_left"})
         self.assertIn("chiku (Chiku): white bunny", s["characters"])
+
+    def test_conversation_lines(self):
+        s = mv.validate_story({"cast": [{"id": "a", "gender": "female"}, {"id": "b", "gender": "male"}],
+                               "scenes": [{"image_prompt": "x", "actions": [{"character": "a", "action": "wave"}],
+                                           "lines": [{"speaker": "a", "text": "Kaise ho?", "voice_text": "कैसे हो?"}, {"speaker": "b", "text": "Main theek hoon!"},
+                                                     {"speaker": "x", "text": "Narrator here"}, {"speaker": "a", "text": ""}]},
+                                          {"image_prompt": "y", "lines": [{"speaker": "narrator", "text": "The end."}]}]}, 6)
+        sc = s["scenes"][0]
+        self.assertEqual([ln["speaker"] for ln in sc["lines"]], ["a", "b", "narrator"])
+        self.assertEqual(sc["lines"][0]["voice_text"], "कैसे हो?")
+        self.assertEqual(sc["actions"]["b"], {"action": "talk", "move": "none"}, "a speaker is put on screen")
+        self.assertEqual(sc["actions"]["a"]["action"], "wave")
+        self.assertIn("TALK TO EACH OTHER", mv.story_prompt("t", "hindi", 5))
 
     def test_svg_prompt_asks_for_rig(self):
         st = mv.validate_story(STORY, 6)

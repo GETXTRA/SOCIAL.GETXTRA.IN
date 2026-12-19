@@ -116,16 +116,17 @@ def story_prompt(topic: str, language: str, scenes: int) -> str:
     return (
         "You write short animated cartoon stories for kids (vertical YouTube Shorts / Instagram Reels).\n"
         f"Topic: {topic}\n{LANGUAGES[language]}\n"
-        f"Make exactly {scenes} scenes. Each scene has ONE line (max 30 words): either the narrator, or a character "
-        "speaking (dialogue makes it lively; use it in at least half the scenes). Clear beginning, a problem, a happy ending "
-        "with a gentle moral. Characters are animals or fictional people (max 3). No real people, brands, violence or scary content.\n"
+        f"Make exactly {scenes} scenes. The characters TALK TO EACH OTHER: most scenes are a short conversation of 2-4 lines "
+        "(question, answer, reaction), and a narrator line only where needed. Each line max 20 words. Clear beginning, a problem, "
+        "a happy ending with a gentle moral. Characters are animals or fictional people (2-3 of them). No real people, brands, "
+        "violence or scary content.\n"
         "Return ONLY valid JSON (no markdown) with keys:\n"
         '  "title": string,\n'
         '  "cast": [{"id": short lowercase latin id like "chiku", "name": string, "gender": "male" or "female", '
         '"design": English visual design as simple shapes and hex colours, e.g. "round white body #fff, long ears pink inside #f9a8d4, blue shorts #3b82f6"}],\n'
         '  "moral": string,\n'
-        f'  "scenes": [{{"speaker": "narrator" or a cast id, "narration": string, {voice_rule}, '
-        '"image_prompt": string (English: setting, poses, framing), '
+        f'  "scenes": [{{"lines": [{{"speaker": "narrator" or a cast id, "text": string, {voice_rule}}}], '
+        '"image_prompt": string (English: setting, poses, framing; characters facing each other when they talk), '
         '"actions": [{"character": cast id, "action": one of ' + ", ".join(ACTIONS) + ', "move": one of ' + ", ".join(MOVES) + '}] '
         "(one entry per character visible in the scene; move = walking into or out of the frame)}],\n"
         '  "caption": string (social media caption, max 300 characters),\n'
@@ -157,7 +158,17 @@ def validate_story(story: dict, scenes: int) -> dict:
                          "design": str(c.get("design") or "").strip()[:500]})
     cast = cast[:3]
     ids = {c["id"] for c in cast}
-    items = [x for x in story.get("scenes", []) if isinstance(x, dict) and str(x.get("narration", "")).strip() and str(x.get("image_prompt", "")).strip()]
+    def lines_of(x: dict) -> list[dict]:
+        raw = x.get("lines") if isinstance(x.get("lines"), list) else [{"speaker": x.get("speaker"), "text": x.get("narration"), "voice_text": x.get("voice_text")}]
+        out = []
+        for ln in raw[:5]:
+            if isinstance(ln, dict) and str(ln.get("text") or "").strip():
+                sp = str(ln.get("speaker") or "narrator").lower()
+                text = str(ln["text"]).strip()[:300]
+                out.append({"speaker": sp if sp in ids else "narrator", "text": text, "voice_text": str(ln.get("voice_text") or text).strip()[:400]})
+        return out
+
+    items = [x for x in story.get("scenes", []) if isinstance(x, dict) and lines_of(x) and str(x.get("image_prompt", "")).strip()]
     if len(items) < 2:
         raise MakerError("The story has fewer than 2 usable scenes.")
     tags = []
@@ -167,18 +178,20 @@ def validate_story(story: dict, scenes: int) -> dict:
             tags.append(t)
     out_scenes = []
     for x in items[:scenes]:
-        speaker = str(x.get("speaker") or "narrator").lower()
+        lines = lines_of(x)
+        speaker = next((ln["speaker"] for ln in lines if ln["speaker"] != "narrator"), "narrator")
         actions = {}
         for a in x.get("actions", []) or []:
             if isinstance(a, dict) and str(a.get("character", "")).lower() in ids:
                 actions[str(a["character"]).lower()] = {
                     "action": a.get("action") if a.get("action") in ACTIONS else "idle",
                     "move": a.get("move") if a.get("move") in MOVES else "none"}
-        if speaker in ids and speaker in actions and actions[speaker]["action"] == "idle":
-            actions[speaker]["action"] = "talk"
-        out_scenes.append({"speaker": speaker if speaker in ids else "narrator",
-                           "narration": str(x["narration"]).strip()[:400],
-                           "voice_text": str(x.get("voice_text") or x["narration"]).strip()[:500],
+        for ln in lines:  # everyone who speaks is on screen
+            if ln["speaker"] in ids:
+                actions.setdefault(ln["speaker"], {"action": "talk", "move": "none"})
+        out_scenes.append({"speaker": speaker, "lines": lines,
+                           "narration": " ".join(ln["text"] for ln in lines)[:600],
+                           "voice_text": " ".join(ln["voice_text"] for ln in lines)[:800],
                            "image_prompt": str(x["image_prompt"]).strip()[:800], "actions": actions})
     characters = str(story.get("characters") or "; ".join(f"{c['id']} ({c['name']}): {c['design']}" for c in cast)).strip()[:1500]
     return {
@@ -549,12 +562,19 @@ def main(argv: list[str] | None = None) -> int:
 
     if a.selftest:
         story = validate_story({"title": "प्यासा कौआ", "moral": "मेहनत से हर मुश्किल आसान होती है।", "caption": "self-test",
-                                "cast": [{"id": "crow", "name": "Kalu", "gender": "male", "design": "black crow"}],
-                                "scenes": [{"speaker": "narrator", "narration": "एक प्यासा कौआ पानी ढूँढ रहा था।", "image_prompt": "t",
-                                            "actions": [{"character": "crow", "action": "walk", "move": "enter_left"}]},
-                                           {"speaker": "crow", "narration": "अरे वाह, मुझे एक घड़ा मिल गया!", "image_prompt": "t",
-                                            "actions": [{"character": "crow", "action": "wave"}]}]}, 2)
-        svgs = [clean_svg(SAMPLE_SVG)] * 2
+                                "cast": [{"id": "crow", "name": "कालू", "gender": "male", "design": "black crow"},
+                                         {"id": "mina", "name": "मीना", "gender": "female", "design": "small crow"}],
+                                "scenes": [{"lines": [{"speaker": "narrator", "text": "एक प्यासा कौआ पानी ढूँढ रहा था।"}], "image_prompt": "t",
+                                            "actions": [{"character": "crow", "action": "walk", "move": "enter_left"}, {"character": "mina", "action": "idle"}]},
+                                           {"lines": [{"speaker": "mina", "text": "कालू, तुम उदास क्यों हो?"},
+                                                      {"speaker": "crow", "text": "मुझे बहुत प्यास लगी है, मीना।"},
+                                                      {"speaker": "mina", "text": "चलो, साथ में पानी ढूँढते हैं!"}], "image_prompt": "t",
+                                            "actions": [{"character": "crow", "action": "talk"}, {"character": "mina", "action": "wave"}]}]}, 2)
+        sample = clean_svg(SAMPLE_SVG)
+        crow = re.search(r'<g id="char-crow".*?</g>\s*</svg>', SAMPLE_SVG, re.S).group(0).rsplit("</svg>", 1)[0]
+        second = crow.replace('id="char-crow"', 'id="char-mina" transform="translate(-330 140) scale(0.75)"').replace("#ef4444", "#22c55e")
+        sample = clean_svg(SAMPLE_SVG.replace("</svg>", second + "</svg>"))
+        svgs = [sample] * 2
         written_by = "selftest"
     else:
         topic = re.sub(r"\s+", " ", a.topic).strip()[:300]
@@ -580,26 +600,47 @@ def main(argv: list[str] | None = None) -> int:
         tts_used.add(speak_piper(text, models[gender], wav))
         return wav
 
-    # Clip list: intro (title), the scenes, outro (moral + subscribe).
-    plan_all = {c["id"]: {"action": "idle", "move": "none"} for c in story["cast"]}
-    clips_spec = [("intro", svgs[0], {**plan_all, **{k: {"action": "wave", "move": "none"} for k in list(plan_all)[:1]}}, None,
-                   voice(story["title"] if lang != "hinglish" else story["title"], narrator, "v00-intro"))]
-    for i, scene in enumerate(story["scenes"]):
-        g = genders.get(scene["speaker"], narrator)
-        clips_spec.append((f"s{i + 1:02}", svgs[i], scene["actions"] or plan_all,
-                           scene["speaker"] if scene["speaker"] != "narrator" else None,
-                           voice(scene["voice_text"], g, f"v{i + 1:02}")))
-    outro_line = (MORAL[lang] + story["moral"] + " " if story["moral"] else "") + CTA[lang]
-    clips_spec.append(("outro", svgs[-1], {k: {"action": "celebrate", "move": "none"} for k in plan_all} or plan_all, None,
-                       voice(outro_line, narrator, "v99-outro")))
+    def conversation(lines: list[dict], name: str) -> tuple[Path, list[tuple[float, float, str, str]]]:
+        """One voice file per line, joined with short pauses; returns (wav, [(start, end, speaker, text)])."""
+        parts, segs, t = [], [], 0.0
+        for j, ln in enumerate(lines):
+            wav = voice(ln["voice_text"], genders.get(ln["speaker"], narrator), f"{name}-{j}")
+            norm = work / f"{name}-{j}n.wav"
+            run(["ffmpeg", "-y", "-i", str(wav), "-ar", "22050", "-ac", "1", "-af", "apad=pad_dur=0.35", str(norm)])
+            d = duration(norm)
+            segs.append((t, t + d - 0.35, ln["speaker"], ln["text"]))
+            parts.append(norm)
+            t += d
+        joined = work / f"{name}.wav"
+        listing = work / f"{name}.txt"
+        listing.write_text("".join(f"file '{p.name}'\n" for p in parts))
+        run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(joined)])
+        return joined, segs
 
-    clips, durs = [], []
-    for idx, (name, svg, plan, speaker, wav) in enumerate(clips_spec):
+    plan_all = {c["id"]: {"action": "idle", "move": "none"} for c in story["cast"]}
+    first = list(plan_all)[:1]
+    specs = []  # (name, svg, plan, segments, wav)
+    wav, segs = conversation([{"speaker": "narrator", "text": "", "voice_text": story["title"]}], "v00-intro")
+    specs.append(("intro", svgs[0], {**plan_all, **{k: {"action": "wave", "move": "none"} for k in first}}, [], wav))
+    for i, scene in enumerate(story["scenes"]):
+        wav, segs = conversation(scene["lines"], f"v{i + 1:02}")
+        specs.append((f"s{i + 1:02}", svgs[i], scene["actions"] or plan_all, segs, wav))
+    outro_line = (MORAL[lang] + story["moral"] + " " if story["moral"] else "") + CTA[lang]
+    outro_text = ((MORAL[lang] + story["moral"] + " ") if story["moral"] else "") + CTA_TEXT[lang]
+    wav, segs = conversation([{"speaker": "narrator", "text": outro_text, "voice_text": outro_line}], "v99-outro")
+    specs.append(("outro", svgs[-1], {k: {"action": "celebrate", "move": "none"} for k in plan_all} or plan_all, segs, wav))
+
+    clips, durs, all_segs = [], [], []
+    for idx, (name, svg, plan, segs, wav) in enumerate(specs):
         d = round(duration(wav) + 0.6, 2)
         frames_dir = work / f"frames-{name}"
-        log(f"animating {name} ({d:.1f}s)")
+        log(f"animating {name} ({d:.1f}s, {len(segs)} lines)")
         rig = Rig(svg)
-        n = render_frames(rig, d, FPS, plan, speaker, loudness(wav, FPS, int(round(d * FPS)) + 1), frames_dir, W, H)
+
+        def speaker_at(t: float, segs=segs) -> str | None:
+            return next((sp for a0, b0, sp, _ in segs if a0 <= t <= b0 and sp != "narrator"), None)
+
+        n = render_frames(rig, d, FPS, plan, speaker_at, loudness(wav, FPS, int(round(d * FPS)) + 1), frames_dir, W, H)
         if idx == 1:
             shutil.copy(frames_dir / "f00000.png", out / "thumbnail.png")
         clip = work / f"{name}.mp4"
@@ -607,12 +648,17 @@ def main(argv: list[str] | None = None) -> int:
         shutil.rmtree(frames_dir, ignore_errors=True)
         clips.append(clip)
         durs.append(d)
+        all_segs.append(segs)
         log(f"  {n} frames")
 
     starts = starts_for(durs)
-    outro_text = ((MORAL[lang] + story["moral"] + " ") if story["moral"] else "") + CTA_TEXT[lang]
-    narr = [""] + [s["narration"] for s in story["scenes"]] + [outro_text]
-    lines = timed_chunks(narr, starts, durs)
+    names = {c["id"]: c["name"] for c in story["cast"]}
+    lines = []
+    for start, segs in zip(starts, all_segs):
+        for a0, b0, sp, text in segs:
+            if text:
+                label = f"{names[sp]}: " if sp in names else ""
+                lines += timed_chunks([label + text], [start + a0], [b0 - a0 + 0.6])
     titles = [(starts[0] + 0.1, starts[0] + durs[0] - 0.2, "Title", story["title"]),
               (starts[-1] + 0.3, starts[-1] + durs[-1], "Cta", "👍 LIKE  •  SHARE  •  SUBSCRIBE")]
     ass = work / "subtitles.ass"
