@@ -5,7 +5,9 @@ Topic do, aur GitHub apne aap 9:16 cartoon video bana dega (YouTube Shorts / Ins
 1. **Kahani:** Kiro likhta hai (scenes, narration, caption, hashtags).
 2. **Cartoon chitra:** Kiro har scene SVG drawing ke roop mein banata hai. Pehle scene ka character design har scene mein dobara use hota hai.
 3. **Awaaz:** Piper, ek free open-source awaaz program jo GitHub par hi chalta hai (Hindi female/male, English). Koi key nahi lagti.
-4. **Video:** ffmpeg zoom/pan animation, fade transitions, Hindi subtitles aur optional music jodta hai.
+4. **Animation:** characters chalte, daudte, koodte, haath hilate, naachte, girte aur khushi manate hain. Saans lete hain, palak jhapkate hain, aur bolte waqt munh awaaz ke saath khulta hai. Baadal udte hain, ped hilte hain, aur camera dheere-dheere zoom karta hai.
+5. **Video:** title wala intro, ant mein seekh aur "Like, Share, Subscribe", scenes ke beech alag-alag transitions, karaoke subtitles (bolta hua shabd peela hota hai) aur optional music.
+6. **Awaaz:** narrator ki awaaz alag hoti hai, aur har character apni (male/female) awaaz mein bolta hai.
 
 ## Ek baar setup
 

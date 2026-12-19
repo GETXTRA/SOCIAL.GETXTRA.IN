@@ -610,10 +610,11 @@ def main(argv: list[str] | None = None) -> int:
         log(f"  {n} frames")
 
     starts = starts_for(durs)
-    narr = [""] + [s["narration"] for s in story["scenes"]] + [(MORAL[lang] + story["moral"]) if story["moral"] else ""]
+    outro_text = ((MORAL[lang] + story["moral"] + " ") if story["moral"] else "") + CTA_TEXT[lang]
+    narr = [""] + [s["narration"] for s in story["scenes"]] + [outro_text]
     lines = timed_chunks(narr, starts, durs)
     titles = [(starts[0] + 0.1, starts[0] + durs[0] - 0.2, "Title", story["title"]),
-              (starts[-1] + 0.3, starts[-1] + durs[-1], "Cta", CTA_TEXT[lang])]
+              (starts[-1] + 0.3, starts[-1] + durs[-1], "Cta", "👍 LIKE  •  SHARE  •  SUBSCRIBE")]
     ass = work / "subtitles.ass"
     ass.write_text(build_ass(lines, titles), encoding="utf-8")
     (out / "subtitles.srt").write_text(build_srt(lines), encoding="utf-8")
