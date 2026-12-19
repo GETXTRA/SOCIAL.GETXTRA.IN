@@ -96,21 +96,41 @@ class MakerTest(unittest.TestCase):
         self.assertEqual(m.name, "hi_IN-pratham-medium.onnx")
         self.assertTrue(get.call_args_list[0].args[0].startswith(mv.PIPER_BASE + "hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx"))
 
-    def test_subtitles(self):
-        srt = mv.build_srt(["one two three", "four"], [3.0, 2.0])
-        self.assertIn("00:00:00,000 --> 00:00:02,500\none two three", srt)
-        self.assertIn("00:00:03,000 --> 00:00:04,500\nfour", srt)
+    def test_subtitles_karaoke_and_titles(self):
+        starts = mv.starts_for([3.0, 2.0, 4.0])
+        self.assertEqual(starts, [0.0, 2.6, 4.2])
+        lines = mv.timed_chunks(["", "one two three", "four"], starts, [3.0, 2.0, 4.0])
+        self.assertEqual(lines[0][2], "one two three")
+        self.assertAlmostEqual(lines[0][0], 2.6)
+        self.assertIn("00:00:02,600 --> 00:00:04,000\none two three", mv.build_srt(lines))
+        ass = mv.build_ass(lines, [(0.1, 2.8, "Title", "प्यासा {कौआ}")])
+        self.assertIn("Main,,0,0,0,,{\\k", ass)
+        self.assertIn("Title,,0,0,0,,{\\fad(300,300)}प्यासा (कौआ)", ass)
         self.assertEqual(mv.subtitle_chunks("a b c d e f g h i"), ["a b c d e f g h i"])
         self.assertEqual(mv.subtitle_chunks("a b c d e f g h i j"), ["a b c d e f g", "h i j"])
-        ass = mv.build_ass(srt)
-        self.assertIn("Dialogue: 0,0:00:00.00,0:00:02.50,Main,,0,0,0,,one two three", ass)
-        self.assertIn("ass='/tmp/s.ass':shaping=complex", " ".join(mv.final_args(Path("/tmp/j.mp4"), Path("/tmp/s.ass"), None, Path("o.mp4"))))
 
-    def test_scene_animation_varies(self):
-        a = " ".join(mv.scene_args(Path("i.png"), Path("v.wav"), 4.0, 0, Path("o.mp4")))
-        b = " ".join(mv.scene_args(Path("i.png"), Path("v.wav"), 4.0, 2, Path("o.mp4")))
-        self.assertIn("zoompan=z='min(1+0.0009*on,1.18)'", a)
-        self.assertIn("(iw-iw/zoom)*on/120", b)
+    def test_final_join_uses_transitions(self):
+        cmd = " ".join(mv.final_args([Path("a.mp4"), Path("b.mp4"), Path("c.mp4")], [3.0, 2.0, 4.0], Path("/tmp/s.ass"), None, Path("o.mp4")))
+        self.assertIn("xfade=transition=fade:duration=0.4:offset=2.60", cmd)
+        self.assertIn("xfade=transition=slideleft:duration=0.4:offset=4.20", cmd)
+        self.assertIn("acrossfade=d=0.4", cmd)
+        self.assertIn("ass='/tmp/s.ass':shaping=complex", cmd)
+
+    def test_story_cast_speakers_and_actions(self):
+        s = mv.validate_story({"title": "t", "cast": [{"id": "Chiku", "name": "Chiku", "gender": "male", "design": "white bunny"}, {"id": "bad id!"}],
+                               "scenes": [{"speaker": "chiku", "narration": "Hi!", "image_prompt": "x", "actions": [{"character": "chiku", "action": "idle"}, {"character": "ghost", "action": "fly"}]},
+                                          {"speaker": "someone", "narration": "Then...", "image_prompt": "y", "actions": [{"character": "chiku", "action": "teleport", "move": "enter_left"}]}]}, 6)
+        self.assertEqual([c["id"] for c in s["cast"]], ["chiku"])
+        self.assertEqual(s["scenes"][0]["actions"], {"chiku": {"action": "talk", "move": "none"}}, "speaker who idles talks")
+        self.assertEqual(s["scenes"][1]["speaker"], "narrator")
+        self.assertEqual(s["scenes"][1]["actions"]["chiku"], {"action": "idle", "move": "enter_left"})
+        self.assertIn("chiku (Chiku): white bunny", s["characters"])
+
+    def test_svg_prompt_asks_for_rig(self):
+        st = mv.validate_story(STORY, 6)
+        p = mv.svg_prompt(st, st["scenes"][0], 0, "flat", None)
+        for word in ('<g id="char-ID"', "arm-left", "mouth-open", "data-pivot", '<g class="sway"', "all main characters"):
+            self.assertIn(word, p)
 
 
 if __name__ == "__main__":

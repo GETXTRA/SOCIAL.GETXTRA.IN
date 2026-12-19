@@ -1,0 +1,272 @@
+"""
+Character animation for Kiro's SVG scenes.
+
+Kiro draws every character as a "rig": a group id="char-<name>" with parts
+marked by class: eyes, mouth, mouth-open, arm-left, arm-right, leg-left,
+leg-right (each may carry data-pivot="x y" = joint position). Backgrounds can
+mark class="cloud" (drifts) and class="sway" (trees, flowers swing).
+
+For every video frame we set SVG transforms on those groups (walk, run, jump,
+wave, dance, fall, celebrate, talk, breathing, blinking, lip-sync to the voice
+loudness), then rsvg-convert renders the frames in parallel.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import re
+import subprocess
+import wave
+import xml.etree.ElementTree as ET
+from array import array
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ACTIONS = ("idle", "talk", "walk", "run", "jump", "wave", "dance", "fall", "sit", "celebrate")
+MOVES = ("none", "enter_left", "enter_right", "exit_left", "exit_right")
+PARTS = ("eyes", "mouth", "mouth-open", "arm-left", "arm-right", "leg-left", "leg-right", "head", "tail")
+NUM = r"-?\d*\.?\d+(?:e-?\d+)?"
+
+
+def local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def classes(el: ET.Element) -> set[str]:
+    return set((el.get("class") or "").split())
+
+
+def _f(v, default=0.0) -> float:
+    try:
+        return float(re.match(NUM, str(v).strip()).group(0))
+    except (AttributeError, TypeError, ValueError):
+        return default
+
+
+def bbox(el: ET.Element) -> tuple[float, float, float, float] | None:
+    """Rough bounding box from shape coordinates (ignores inner transforms)."""
+    xs: list[float] = []
+    ys: list[float] = []
+    for e in el.iter():
+        a, tag = e.attrib, local(e.tag)
+        if tag in ("circle", "ellipse"):
+            cx, cy = _f(a.get("cx")), _f(a.get("cy"))
+            rx = _f(a.get("r", a.get("rx")))
+            ry = _f(a.get("r", a.get("ry")))
+            xs += [cx - rx, cx + rx]
+            ys += [cy - ry, cy + ry]
+        elif tag == "rect":
+            x, y = _f(a.get("x")), _f(a.get("y"))
+            xs += [x, x + _f(a.get("width"))]
+            ys += [y, y + _f(a.get("height"))]
+        elif tag == "line":
+            xs += [_f(a.get("x1")), _f(a.get("x2"))]
+            ys += [_f(a.get("y1")), _f(a.get("y2"))]
+        elif tag in ("polygon", "polyline", "path"):
+            raw = a.get("points") if tag != "path" else a.get("d")
+            if tag == "path" and raw and re.search(r"[a-z]", raw.replace("e", "")):
+                # relative commands: use only the first absolute point
+                nums = [float(n) for n in re.findall(NUM, raw)[:2]]
+            else:
+                nums = [float(n) for n in re.findall(NUM, raw or "")]
+            xs += nums[0::2]
+            ys += nums[1::2]
+    if not xs or not ys:
+        return None
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def pivot(el: ET.Element, where: str) -> tuple[float, float]:
+    p = re.findall(NUM, el.get("data-pivot") or "")
+    if len(p) >= 2:
+        return float(p[0]), float(p[1])
+    b = bbox(el) or (0, 0, 1080, 1920)
+    cx = (b[0] + b[2]) / 2
+    return {"bottom": (cx, b[3]), "top": (cx, b[1])}.get(where, (cx, (b[1] + b[3]) / 2))
+
+
+class Part:
+    def __init__(self, el: ET.Element, where: str):
+        self.el = el
+        self.orig = el.get("transform", "")
+        self.px, self.py = pivot(el, where)
+        self.display = el.get("display")
+
+    def set(self, dx=0.0, dy=0.0, rot=0.0, sx=1.0, sy=1.0) -> None:
+        ours = (f"translate({dx:.1f} {dy:.1f}) translate({self.px:.1f} {self.py:.1f}) rotate({rot:.2f}) "
+                f"scale({sx:.3f} {sy:.3f}) translate({-self.px:.1f} {-self.py:.1f})")
+        self.el.set("transform", (ours + " " + self.orig).strip())
+
+    def show(self, visible: bool) -> None:
+        self.el.set("display", "inline" if visible else "none")
+
+
+class Character:
+    def __init__(self, el: ET.Element, index: int):
+        self.id = (el.get("id") or "").removeprefix("char-").lower()
+        self.index = index
+        self.body = Part(el, "bottom")
+        self.parts: dict[str, list[Part]] = {}
+        for e in el.iter():
+            if e is el:
+                continue
+            for c in classes(e) & set(PARTS):
+                where = "top" if c.startswith(("arm", "leg")) else ("bottom" if c == "head" else "center")
+                self.parts.setdefault(c, []).append(Part(e, where))
+        for p in self.parts.get("mouth-open", []):
+            p.show(False)
+
+    def each(self, name: str):
+        return self.parts.get(name, [])
+
+
+class Rig:
+    def __init__(self, svg: str):
+        ET.register_namespace("", "http://www.w3.org/2000/svg")
+        self.root = ET.fromstring(svg)
+        self.chars = [Character(e, i) for i, e in enumerate(e for e in self.root.iter() if (e.get("id") or "").lower().startswith("char-"))]
+        self.clouds = [Part(e, "center") for e in self.root.iter() if "cloud" in classes(e) or (e.get("id") or "").lower() in ("clouds", "cloud")]
+        self.sway = [Part(e, "bottom") for e in self.root.iter() if "sway" in classes(e)]
+
+    def character(self, cid: str) -> Character | None:
+        cid = cid.lower()
+        return next((c for c in self.chars if c.id == cid), None)
+
+    def frame(self, t: float, dur: float, plan: dict[str, dict], speaking: str | None, loud: float) -> str:
+        for i, c in enumerate(self.clouds):
+            c.set(dx=((18 + 6 * i) * t) % 400 - 40 * i)
+        for i, s in enumerate(self.sway):
+            s.set(rot=2.5 * math.sin(2 * math.pi * t / 2.4 + i))
+        for c in self.chars:
+            pose(c, plan.get(c.id, {"action": "idle", "move": "none"}), t, dur, speaking == c.id, loud)
+        return ET.tostring(self.root, encoding="unicode")
+
+
+def ease(p: float) -> float:
+    p = max(0.0, min(1.0, p))
+    return p * p * (3 - 2 * p)
+
+
+def pose(c: Character, plan: dict, t: float, dur: float, speaking: bool, loud: float) -> None:
+    action, move = plan.get("action", "idle"), plan.get("move", "none")
+    ph = c.index * 1.3
+    dx = dy = rot = 0.0
+    sx = 1.0
+    sy = 1.0 + 0.012 * math.sin(2 * math.pi * t / 1.7 + ph)  # breathing
+    limb = {"arm-left": 0.0, "arm-right": 0.0, "leg-left": 0.0, "leg-right": 0.0}
+    head = 2.0 * math.sin(2 * math.pi * t / 2.2 + ph)
+
+    if action in ("walk", "run"):
+        period, bounce, swing = (0.36, 22, 30) if action == "run" else (0.56, 13, 22)
+        s = math.sin(2 * math.pi * t / period + ph)
+        dy -= bounce * abs(s)
+        rot += 6 if action == "run" else 0
+        limb.update({"leg-left": swing * s, "leg-right": -swing * s, "arm-left": -0.8 * swing * s, "arm-right": 0.8 * swing * s})
+    elif action == "jump":
+        hop = max(0.0, math.sin(2 * math.pi * t / 1.0 + ph))
+        dy -= 170 * hop
+        sy *= 1 - 0.08 * (1 - hop) * (hop < 0.15)
+        limb.update({"arm-left": 35 * hop, "arm-right": -35 * hop})
+    elif action == "wave":
+        limb["arm-right"] = -120 + 28 * math.sin(2 * math.pi * t / 0.45)
+    elif action == "dance":
+        rot += 8 * math.sin(2 * math.pi * t / 0.8 + ph)
+        dy -= 18 * abs(math.sin(2 * math.pi * t / 0.4 + ph))
+        limb.update({"arm-left": 50 * math.sin(2 * math.pi * t / 0.8), "arm-right": -50 * math.sin(2 * math.pi * t / 0.8)})
+    elif action == "celebrate":
+        hop = max(0.0, math.sin(2 * math.pi * t / 0.7 + ph))
+        dy -= 90 * hop
+        limb.update({"arm-left": 150 - 15 * hop, "arm-right": -150 + 15 * hop})
+    elif action == "fall":
+        p = ease(t / 0.7)
+        rot += 80 * p
+        dy += 10 * p
+        limb.update({"arm-left": 60 * p, "arm-right": -60 * p})
+    elif action == "sit":
+        dy += 25
+        sy *= 0.94
+    elif action == "talk":
+        head = 4 * math.sin(2 * math.pi * t / 0.9 + ph)
+        limb["arm-right"] = -25 + 12 * math.sin(2 * math.pi * t / 1.1)
+
+    if move != "none":
+        span = 620
+        if move.startswith("enter"):
+            off = (1 - ease(t / max(0.5, 0.6 * dur))) * span
+        else:
+            off = ease((t - 0.4 * dur) / max(0.5, 0.6 * dur)) * span
+        dx += -off if move.endswith("left") else off
+        if 0 < off < span and action not in ("walk", "run"):  # moving: add steps
+            s = math.sin(2 * math.pi * t / 0.56 + ph)
+            dy -= 12 * abs(s)
+            limb.update({"leg-left": 20 * s, "leg-right": -20 * s})
+
+    if speaking:
+        dy -= 3 * loud
+        head += 3 * loud
+
+    c.body.set(dx=dx, dy=dy, rot=rot, sx=sx, sy=sy)
+    for name, angle in limb.items():
+        for p in c.each(name):
+            p.set(rot=angle)
+    for p in c.each("head"):
+        p.set(rot=head)
+    for p in c.each("tail"):
+        p.set(rot=10 * math.sin(2 * math.pi * t / 0.9 + ph))
+
+    period = 3.1 + 0.7 * c.index  # blink
+    closed = (t + ph) % period < 0.13
+    for p in c.each("eyes"):
+        p.set(sy=0.1 if closed else 1.0)
+
+    open_mouth = speaking and loud > 0.28
+    if c.each("mouth-open"):
+        for p in c.each("mouth-open"):
+            p.show(open_mouth)
+        for p in c.each("mouth"):
+            p.show(not open_mouth)
+    else:
+        for p in c.each("mouth"):
+            p.set(sy=1.0 + (1.4 * loud if speaking else 0.0))
+
+
+def loudness(wav_path: Path, fps: int, frames: int) -> list[float]:
+    """Voice loudness per video frame, 0..1 (drives the lip-sync)."""
+    try:
+        with wave.open(str(wav_path)) as w:
+            rate, width, channels = w.getframerate(), w.getsampwidth(), w.getnchannels()
+            data = w.readframes(w.getnframes())
+    except (wave.Error, OSError):
+        return [0.0] * frames
+    if width != 2:
+        return [0.0] * frames
+    samples = array("h")
+    samples.frombytes(data[: len(data) // 2 * 2])
+    if channels > 1:
+        samples = samples[::channels]
+    step = max(1, rate // fps)
+    levels = []
+    for i in range(frames):
+        chunk = samples[i * step:(i + 1) * step]
+        levels.append(math.sqrt(sum(s * s for s in chunk) / len(chunk)) if chunk else 0.0)
+    peak = max(levels) or 1.0
+    return [min(1.0, v / (0.6 * peak)) for v in levels]
+
+
+def render(rig: Rig, dur: float, fps: int, plan: dict[str, dict], speaking: str | None, levels: list[float],
+           folder: Path, width: int, height: int) -> int:
+    folder.mkdir(parents=True, exist_ok=True)
+    frames = max(1, int(round(dur * fps)))
+    svgs = [rig.frame(i / fps, dur, plan, speaking, levels[i] if i < len(levels) else 0.0) for i in range(frames)]
+
+    def one(i: int) -> None:
+        out = folder / f"f{i:05}.png"
+        r = subprocess.run(["rsvg-convert", "-w", str(width), "-h", str(height), "-b", "white", "-o", str(out)],
+                           input=svgs[i].encode(), capture_output=True)
+        if r.returncode != 0:
+            raise RuntimeError("rsvg-convert failed: " + r.stderr.decode(errors="replace")[:300])
+
+    with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 2) * 2)) as pool:
+        list(pool.map(one, range(frames)))
+    return frames

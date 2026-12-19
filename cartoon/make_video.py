@@ -9,8 +9,8 @@ Auto cartoon video maker, Kiro edition (runs on GitHub Actions).
         ──► ffmpeg: zoom/pan animation, fades, voice, Hindi subtitles, music
         ──► out/video.mp4, thumbnail.jpg, caption.txt, subtitles.srt, story.json
 
-Only KIRO_API_KEY is needed. Gemini is optional (--art gemini / --voice-engine gemini
-with GEMINI_API_KEY) for photo-like images or a different voice.
+Only KIRO_API_KEY is needed (Gemini can write the story instead if only GEMINI_API_KEY is set).
+Characters are animated per frame (walk, run, jump, wave, dance, talk, blink, lip-sync): see animate.py.
 
   python3 make_video.py --topic "प्यासा कौआ" --language hindi
   python3 make_video.py --selftest      # checks SVG rendering, Piper, ffmpeg (no Kiro call)
@@ -32,7 +32,12 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-W, H, FPS = 1080, 1920, 30
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from animate import ACTIONS, MOVES, Rig, loudness, render as render_frames  # noqa: E402
+
+W, H, FPS = 1080, 1920, 24
+XFADE = 0.4  # seconds of crossfade between scenes
+TRANSITIONS = ["fade", "slideleft", "circleopen", "smoothup", "wiperight", "dissolve", "slideright", "radial"]
 LANGUAGES = {
     "hindi": "Write narration, title and caption in simple Hindi (Devanagari script).",
     "hinglish": "Write narration and caption in Hinglish (Hindi in Roman script mixed with easy English).",
@@ -111,16 +116,18 @@ def story_prompt(topic: str, language: str, scenes: int) -> str:
     return (
         "You write short animated cartoon stories for kids (vertical YouTube Shorts / Instagram Reels).\n"
         f"Topic: {topic}\n{LANGUAGES[language]}\n"
-        f"Make exactly {scenes} scenes. Each narration is 1-2 short sentences (max 30 words): a clear beginning, "
-        "a problem, and a happy ending with a gentle moral.\n"
-        "Characters are animals or fictional people. No real people, brands, violence or scary content.\n"
+        f"Make exactly {scenes} scenes. Each scene has ONE line (max 30 words): either the narrator, or a character "
+        "speaking (dialogue makes it lively; use it in at least half the scenes). Clear beginning, a problem, a happy ending "
+        "with a gentle moral. Characters are animals or fictional people (max 3). No real people, brands, violence or scary content.\n"
         "Return ONLY valid JSON (no markdown) with keys:\n"
         '  "title": string,\n'
-        '  "characters": string (English: exact visual design of each main character as simple shapes and hex colours, '
-        "e.g. 'crow: round black body #222, orange beak #f59e0b, white eyes with big pupils, red scarf #ef4444'),\n"
+        '  "cast": [{"id": short lowercase latin id like "chiku", "name": string, "gender": "male" or "female", '
+        '"design": English visual design as simple shapes and hex colours, e.g. "round white body #fff, long ears pink inside #f9a8d4, blue shorts #3b82f6"}],\n'
         '  "moral": string,\n'
-        f'  "scenes": [{{"narration": string, {voice_rule}, "image_prompt": string (English: setting, action, poses, '
-        'camera framing for this scene)}],\n'
+        f'  "scenes": [{{"speaker": "narrator" or a cast id, "narration": string, {voice_rule}, '
+        '"image_prompt": string (English: setting, poses, framing), '
+        '"actions": [{"character": cast id, "action": one of ' + ", ".join(ACTIONS) + ', "move": one of ' + ", ".join(MOVES) + '}] '
+        "(one entry per character visible in the scene; move = walking into or out of the frame)}],\n"
         '  "caption": string (social media caption, max 300 characters),\n'
         '  "hashtags": [strings starting with #, max 12]\n'
     )
@@ -142,7 +149,15 @@ def parse_json(text: str) -> dict:
 
 
 def validate_story(story: dict, scenes: int) -> dict:
-    items = [s for s in story.get("scenes", []) if isinstance(s, dict) and str(s.get("narration", "")).strip() and str(s.get("image_prompt", "")).strip()]
+    cast = []
+    for c in story.get("cast", []) or []:
+        if isinstance(c, dict) and re.fullmatch(r"[a-z][a-z0-9_]{0,20}", str(c.get("id", "")).lower()):
+            cast.append({"id": str(c["id"]).lower(), "name": str(c.get("name") or c["id"])[:40],
+                         "gender": "male" if str(c.get("gender", "")).lower().startswith("m") else "female",
+                         "design": str(c.get("design") or "").strip()[:500]})
+    cast = cast[:3]
+    ids = {c["id"] for c in cast}
+    items = [x for x in story.get("scenes", []) if isinstance(x, dict) and str(x.get("narration", "")).strip() and str(x.get("image_prompt", "")).strip()]
     if len(items) < 2:
         raise MakerError("The story has fewer than 2 usable scenes.")
     tags = []
@@ -150,13 +165,27 @@ def validate_story(story: dict, scenes: int) -> dict:
         t = "#" + re.sub(r"\s+", "", str(t)).lstrip("#")
         if len(t) > 1 and t not in tags:
             tags.append(t)
+    out_scenes = []
+    for x in items[:scenes]:
+        speaker = str(x.get("speaker") or "narrator").lower()
+        actions = {}
+        for a in x.get("actions", []) or []:
+            if isinstance(a, dict) and str(a.get("character", "")).lower() in ids:
+                actions[str(a["character"]).lower()] = {
+                    "action": a.get("action") if a.get("action") in ACTIONS else "idle",
+                    "move": a.get("move") if a.get("move") in MOVES else "none"}
+        if speaker in ids and speaker in actions and actions[speaker]["action"] == "idle":
+            actions[speaker]["action"] = "talk"
+        out_scenes.append({"speaker": speaker if speaker in ids else "narrator",
+                           "narration": str(x["narration"]).strip()[:400],
+                           "voice_text": str(x.get("voice_text") or x["narration"]).strip()[:500],
+                           "image_prompt": str(x["image_prompt"]).strip()[:800], "actions": actions})
+    characters = str(story.get("characters") or "; ".join(f"{c['id']} ({c['name']}): {c['design']}" for c in cast)).strip()[:1500]
     return {
         "title": str(story.get("title") or "Cartoon story").strip()[:120],
-        "characters": str(story.get("characters") or "").strip()[:1200],
+        "cast": cast, "characters": characters,
         "moral": str(story.get("moral") or "").strip()[:300],
-        "scenes": [{"narration": str(s["narration"]).strip()[:400],
-                    "voice_text": str(s.get("voice_text") or s["narration"]).strip()[:500],
-                    "image_prompt": str(s["image_prompt"]).strip()[:800]} for s in items[:scenes]],
+        "scenes": out_scenes,
         "caption": str(story.get("caption") or story.get("title") or "").strip()[:500],
         "hashtags": tags[:12],
     }
@@ -171,18 +200,27 @@ def write_story(topic: str, language: str, scenes: int, engine: str) -> dict:
 # --------------------------------------------------------------------------- SVG cartoons by Kiro
 
 def svg_prompt(story: dict, scene: dict, index: int, style: str, reference_svg: str | None) -> str:
-    ref = ("\nReuse the exact character drawings (same shapes, proportions and colours) from this earlier scene; "
-           "change only poses, positions, expressions and the background:\n" + reference_svg[:12000]) if reference_svg else ""
+    ref = ("\nReuse the exact character rigs (same shapes, proportions, colours, classes and pivots) from this earlier scene; "
+           "change only positions, expressions and the background:\n" + reference_svg[:14000]) if reference_svg else ""
+    visible = ", ".join(f"char-{k}" for k in scene["actions"]) or ", ".join(f"char-{c['id']}" for c in story["cast"]) or "all main characters"
     return (
-        "Draw one scene of a children's cartoon as a single SVG image.\n"
+        "Draw one scene of a children's cartoon as a single animatable SVG.\n"
         f"Style: {style}.\n"
         f"Characters (keep exactly this design): {story['characters']}\n"
         f"Scene {index + 1}: {scene['image_prompt']}\n"
-        "Rules: root element <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1080 1920\">; portrait 9:16; "
-        "fill the whole frame with a detailed background (sky, ground, scenery); characters large in the middle of the frame "
-        "(roughly y 600-1500), the bottom 350 px kept simple because subtitles go there; "
-        "use only basic shapes, paths, groups and linearGradient/radialGradient; give each character a <g id=\"...\">; "
-        "no <text>, no <image>, no external links, no scripts, no CSS animations; under 25 KB.\n"
+        f"Characters in this scene: {visible}.\n"
+        "Rules:\n"
+        "- Root: <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1080 1920\">, portrait 9:16.\n"
+        "- Rich background filling the frame (sky gradient, ground, scenery, depth with lighter far objects). Put clouds in "
+        "<g class=\"cloud\">, trees/flowers/grass tufts that can swing in <g class=\"sway\" data-pivot=\"x y\"> (pivot at their base).\n"
+        "- Each character is ONE group <g id=\"char-ID\" data-pivot=\"x y\"> (pivot = point between its feet), large, standing "
+        "on the ground around y 1300-1450, characters not overlapping. Inside it, separate child groups with these classes so they "
+        "can be animated: head (data-pivot at the neck), eyes (both eyes together, data-pivot at eye centre), mouth (closed smile), "
+        "mouth-open (open mouth, same place), arm-left and arm-right (data-pivot at the shoulder), leg-left and leg-right "
+        "(data-pivot at the hip), tail if any. Draw body first, then legs, arms, head, eyes, mouth.\n"
+        "- Shading: soft gradients, cheek blush, small highlights in eyes, a soft ellipse shadow under each character.\n"
+        "- Keep the bottom 380 px simple (subtitles go there).\n"
+        "- Only basic shapes, paths, groups, linearGradient/radialGradient. No <text>, <image>, scripts, CSS or external links. Under 30 KB.\n"
         "Reply with the SVG code only, starting with <svg and ending with </svg>." + ref
     )
 
@@ -345,29 +383,26 @@ def duration(path: Path) -> float:
         raise MakerError(f"Could not read the length of {path.name}")
 
 
-def scene_args(image: Path, audio: Path, seconds: float, index: int, out: Path) -> list[str]:
-    frames = max(1, int(round(seconds * FPS)))
-    moves = [  # gentle zoom in, zoom out and slow pans so the drawing feels alive
-        ("min(1+0.0009*on,1.18)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),
-        ("max(1.18-0.0009*on,1)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),
-        ("1.12", f"(iw-iw/zoom)*on/{frames}", "ih/2-(ih/zoom/2)"),
-        ("1.12", f"(iw-iw/zoom)*(1-on/{frames})", "ih/2-(ih/zoom/2)"),
-    ]
-    z, x, y = moves[index % len(moves)]
-    fade = min(0.35, seconds / 4)
-    vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},scale={W*2}:{H*2},"
-          f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={FPS},"
-          f"fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0, seconds - fade):.2f}:d={fade:.2f},format=yuv420p")
-    return ["ffmpeg", "-y", "-loop", "1", "-i", str(image), "-i", str(audio),
-            "-filter_complex", f"[0:v]{vf}[v];[1:a]apad=pad_dur=1,aresample=48000[a]",
+def clip_args(frames_dir: Path, audio: Path, seconds: float, index: int, out: Path) -> list[str]:
+    """Animated frames + voice → one scene clip, with a slow camera push-in or pull-back."""
+    z = "1+0.0007*on" if index % 2 == 0 else "1.07-0.0007*on"
+    vf = (f"scale={W * 2}:{H * 2},zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS},"
+          "format=yuv420p")
+    return ["ffmpeg", "-y", "-framerate", str(FPS), "-i", str(frames_dir / "f%05d.png"), "-i", str(audio),
+            "-filter_complex", f"[0:v]{vf}[v];[1:a]apad=pad_dur=2,aresample=48000[a]",
             "-map", "[v]", "-map", "[a]", "-t", f"{seconds:.2f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-r", str(FPS),
             "-c:a", "aac", "-b:a", "160k", "-ac", "2", str(out)]
 
 
 def srt_time(t: float) -> str:
     ms = int(round(t * 1000))
     return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def ass_time(t: float) -> str:
+    cs = int(round(t * 100))
+    return f"{cs // 360000}:{cs // 6000 % 60:02}:{cs // 100 % 60:02}.{cs % 100:02}"
 
 
 def subtitle_chunks(text: str, max_words: int = 7) -> list[str]:
@@ -379,94 +414,104 @@ def subtitle_chunks(text: str, max_words: int = 7) -> list[str]:
     return [" ".join(c) for c in chunks] or [text]
 
 
-def build_srt(narrations: list[str], durations: list[float]) -> str:
-    lines, start, n = [], 0.0, 1
-    for text, dur in zip(narrations, durations):
+def timed_chunks(narrations: list[str], starts: list[float], durations: list[float]) -> list[tuple[float, float, str]]:
+    """(start, end, text) for every subtitle line; the last 0.6 s of a scene is silence."""
+    out = []
+    for text, start, dur in zip(narrations, starts, durations):
+        if not text:
+            continue
         chunks = subtitle_chunks(text)
-        speak = max(0.5, dur - 0.5)
+        speak = max(0.5, dur - 0.6)
         total = sum(len(c) for c in chunks) or 1
         t = start
         for c in chunks:
             d = speak * len(c) / total
-            lines.append(f"{n}\n{srt_time(t)} --> {srt_time(t + d)}\n{c}\n")
+            out.append((t, t + d, c))
             t += d
-            n += 1
-        start += dur
-    return "\n".join(lines)
+    return out
 
 
-def ass_time(t: float) -> str:
-    cs = int(round(t * 100))
-    return f"{cs // 360000}:{cs // 6000 % 60:02}:{cs // 100 % 60:02}.{cs % 100:02}"
+def build_srt(lines: list[tuple[float, float, str]]) -> str:
+    return "\n".join(f"{i}\n{srt_time(a)} --> {srt_time(b)}\n{t}\n" for i, (a, b, t) in enumerate(lines, 1))
 
 
-def build_ass(srt: str) -> str:
-    """Styled subtitles; rendered with complex shaping so Hindi conjuncts join correctly."""
-    def sec(v: str) -> float:
-        return int(v[0:2]) * 3600 + int(v[3:5]) * 60 + int(v[6:8]) + int(v[9:12]) / 1000
+def karaoke(text: str, seconds: float) -> str:
+    """ASS \\k tags: each word lights up yellow as it is spoken."""
+    words = text.replace("{", "(").replace("}", ")").split()
+    total = sum(len(w) for w in words) or 1
+    return " ".join(f"{{\\k{max(1, int(round(seconds * 100 * len(w) / total)))}}}{w}" for w in words)
 
-    events = []
-    for block in re.split(r"\n\s*\n", srt.strip()):
-        lines = block.strip().split("\n")
-        if len(lines) < 3 or "-->" not in lines[1]:
-            continue
-        a, b = [x.strip() for x in lines[1].split("-->")]
-        text = " ".join(lines[2:]).replace("{", "(").replace("}", ")")
-        events.append(f"Dialogue: 0,{ass_time(sec(a))},{ass_time(sec(b))},Main,,0,0,0,,{text}")
+
+def build_ass(lines: list[tuple[float, float, str]], titles: list[tuple[float, float, str, str]]) -> str:
+    events = [f"Dialogue: 0,{ass_time(a)},{ass_time(b)},Main,,0,0,0,,{karaoke(t, b - a)}" for a, b, t in lines]
+    for a, b, style, text in titles:
+        events.append(f"Dialogue: 1,{ass_time(a)},{ass_time(b)},{style},,0,0,0,,{{\\fad(300,300)}}" + text.replace("{", "(").replace("}", ")"))
+    head = ("ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
     return (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {W}\nPlayResY: {H}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n"
-            "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, "
-            "ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-            "Style: Main,Noto Sans Devanagari,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,3,2,80,80,330,1\n\n"
+            "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, " + head +
+            "Style: Main,Noto Sans Devanagari,72,&H0000E5FF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,3,2,80,80,330,1\n"
+            "Style: Title,Noto Sans Devanagari,104,&H0000E5FF,&H00FFFFFF,&H00402000,&H64000000,-1,0,0,0,100,100,0,0,1,9,4,8,60,60,230,1\n"
+            "Style: Cta,Noto Sans Devanagari,64,&H00FFFFFF,&H00FFFFFF,&H00B03000,&H64000000,-1,0,0,0,100,100,0,0,1,7,3,8,70,70,260,1\n\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + "\n".join(events) + "\n")
 
 
-def final_args(joined: Path, ass: Path, music: Path | None, out: Path) -> list[str]:
+def final_args(clips: list[Path], durations: list[float], ass: Path, music: Path | None, out: Path) -> list[str]:
+    """Join clips with varied transitions (xfade + acrossfade), burn karaoke subtitles, mix music."""
+    cmd = ["ffmpeg", "-y"]
+    for c in clips:
+        cmd += ["-i", str(c)]
+    n = len(clips)
+    f = [f"[{i}:v]settb=AVTB,fps={FPS},format=yuv420p[v{i}]" for i in range(n)]
+    v, a, offset = "[v0]", "[0:a]", 0.0
+    for i in range(1, n):
+        offset += durations[i - 1] - XFADE
+        f.append(f"{v}[v{i}]xfade=transition={TRANSITIONS[(i - 1) % len(TRANSITIONS)]}:duration={XFADE}:offset={offset:.2f}[x{i}]")
+        f.append(f"{a}[{i}:a]acrossfade=d={XFADE}[a{i}]")
+        v, a = f"[x{i}]", f"[a{i}]"
     sub = str(ass).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
-    cmd = ["ffmpeg", "-y", "-i", str(joined)]
+    f.append(f"{v}ass='{sub}':shaping=complex[vout]")
     if music:
         cmd += ["-stream_loop", "-1", "-i", str(music)]
-        audio = "[0:a]volume=1.0[v0];[1:a]volume=0.12[m];[v0][m]amix=inputs=2:duration=first:normalize=0[a]"
+        f.append(f"{a}volume=1.0[vo];[{n}:a]volume=0.12[m];[vo][m]amix=inputs=2:duration=first:normalize=0[aout]")
     else:
-        audio = "[0:a]anull[a]"
-    return cmd + ["-filter_complex", f"[0:v]ass='{sub}':shaping=complex[v];{audio}",
-                  "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "21",
-                  "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", "-shortest", str(out)]
+        f.append(f"{a}anull[aout]")
+    return cmd + ["-filter_complex", ";".join(f), "-map", "[vout]", "-map", "[aout]",
+                  "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                  "-c:a", "aac", "-b:a", "192k", str(out)]
 
 
-def assemble(images: list[Path], voices: list[Path], narrations: list[str], work: Path, out: Path, music: Path | None) -> float:
-    clips, durs = [], []
-    for i, (img, wav) in enumerate(zip(images, voices)):
-        d = round(duration(wav) + 0.5, 2)
-        clip = work / f"scene{i + 1:02}.mp4"
-        log(f"animating scene {i + 1}/{len(images)} ({d:.1f}s)")
-        run(scene_args(img, wav, d, i, clip))
-        clips.append(clip)
-        durs.append(d)
-    listing = work / "list.txt"
-    listing.write_text("".join(f"file '{c.name}'\n" for c in clips))
-    joined = work / "joined.mp4"
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(joined)])
-    srt_text = build_srt(narrations, durs)
-    (work / "subtitles.srt").write_text(srt_text, encoding="utf-8")
-    ass = work / "subtitles.ass"
-    ass.write_text(build_ass(srt_text), encoding="utf-8")
-    run(final_args(joined, ass, music, out))
-    return sum(durs)
+def starts_for(durations: list[float]) -> list[float]:
+    out, t = [], 0.0
+    for d in durations:
+        out.append(t)
+        t += d - XFADE
+    return out
 
 
 # --------------------------------------------------------------------------- main
 
 SAMPLE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#e0f2fe"/></linearGradient></defs>
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#e0f2fe"/></linearGradient>
+<radialGradient id="body" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#4b5563"/><stop offset="1" stop-color="#111827"/></radialGradient></defs>
 <rect width="1080" height="1920" fill="url(#sky)"/><circle cx="880" cy="260" r="110" fill="#fde047"/>
-<ellipse cx="260" cy="420" rx="150" ry="55" fill="#fff"/><ellipse cx="700" cy="520" rx="120" ry="45" fill="#fff"/>
-<path d="M0 1400 Q540 1250 1080 1400 L1080 1920 L0 1920 Z" fill="#4ade80"/>
-<g id="crow"><ellipse cx="540" cy="1050" rx="210" ry="180" fill="#222" stroke="#000" stroke-width="10"/>
-<circle cx="600" cy="930" r="105" fill="#222" stroke="#000" stroke-width="10"/><circle cx="630" cy="910" r="38" fill="#fff"/>
-<circle cx="640" cy="915" r="18" fill="#000"/><path d="M690 940 L800 965 L690 990 Z" fill="#f59e0b" stroke="#000" stroke-width="6"/>
-<path d="M480 1010 Q300 960 340 1130 Q420 1080 500 1090 Z" fill="#333" stroke="#000" stroke-width="8"/>
-<rect x="520" y="1010" width="150" height="40" rx="18" fill="#ef4444"/><path d="M500 1220 L480 1300 M580 1220 L600 1300" stroke="#f59e0b" stroke-width="14"/></g>
-<g id="pot"><path d="M780 1320 Q860 1200 940 1320 Q980 1480 860 1520 Q740 1480 780 1320 Z" fill="#b45309" stroke="#000" stroke-width="10"/></g>
+<g class="cloud"><ellipse cx="260" cy="420" rx="150" ry="55" fill="#fff"/><ellipse cx="320" cy="390" rx="90" ry="50" fill="#fff"/></g>
+<g class="cloud"><ellipse cx="700" cy="560" rx="120" ry="45" fill="#fff"/></g>
+<path d="M0 1300 Q540 1180 1080 1300 L1080 1920 L0 1920 Z" fill="#4ade80"/>
+<g class="sway" data-pivot="150 1330"><rect x="135" y="1080" width="30" height="250" fill="#92400e"/><circle cx="150" cy="1040" r="110" fill="#16a34a"/></g>
+<ellipse cx="540" cy="1440" rx="200" ry="30" fill="#000" opacity="0.15"/>
+<g id="char-crow" data-pivot="540 1440">
+<g class="leg-left" data-pivot="500 1260"><path d="M500 1260 L480 1430" stroke="#f59e0b" stroke-width="16" fill="none"/></g>
+<g class="leg-right" data-pivot="580 1260"><path d="M580 1260 L600 1430" stroke="#f59e0b" stroke-width="16" fill="none"/></g>
+<ellipse cx="540" cy="1120" rx="210" ry="180" fill="url(#body)" stroke="#000" stroke-width="10"/>
+<g class="arm-left" data-pivot="420 1060"><path d="M420 1060 Q260 1120 330 1240 Q400 1170 450 1150 Z" fill="#374151" stroke="#000" stroke-width="8"/></g>
+<g class="arm-right" data-pivot="660 1060"><path d="M660 1060 Q820 1120 750 1240 Q680 1170 630 1150 Z" fill="#374151" stroke="#000" stroke-width="8"/></g>
+<g class="head" data-pivot="560 1000"><circle cx="580" cy="900" r="110" fill="url(#body)" stroke="#000" stroke-width="10"/>
+<g class="eyes" data-pivot="600 880"><circle cx="560" cy="880" r="34" fill="#fff"/><circle cx="640" cy="880" r="34" fill="#fff"/>
+<circle cx="566" cy="886" r="16" fill="#000"/><circle cx="646" cy="886" r="16" fill="#000"/></g>
+<path d="M670 930 L790 955 L670 980 Z" fill="#f59e0b" stroke="#000" stroke-width="6"/>
+<g class="mouth"><path d="M675 958 L760 958" stroke="#000" stroke-width="5"/></g>
+<g class="mouth-open"><path d="M670 950 L770 975 L670 1000 Z" fill="#b91c1c"/></g></g>
+<rect x="500" y="1000" width="160" height="40" rx="18" fill="#ef4444"/></g>
 </svg>"""
 
 
@@ -475,30 +520,40 @@ def pick_music(folder: Path) -> Path | None:
     return files[int(time.time()) % len(files)] if files else None
 
 
+CTA = {"hindi": "कहानी पसंद आई तो लाइक, शेयर और सब्सक्राइब करना न भूलें!",
+       "hinglish": "कहानी पसंद आई तो लाइक, शेयर और सब्सक्राइब करना न भूलें!",
+       "english": "Liked the story? Like, share and subscribe!"}
+CTA_TEXT = {"hindi": CTA["hindi"], "hinglish": "Kahani pasand aayi? Like, share aur subscribe karo!", "english": CTA["english"]}
+MORAL = {"hindi": "सीख: ", "hinglish": "Seekh: ", "english": "Moral: "}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Auto cartoon video maker (Kiro)")
     ap.add_argument("--topic", default=os.environ.get("TOPIC", ""))
     ap.add_argument("--language", default=os.environ.get("LANGUAGE") or "hindi", choices=sorted(LANGUAGES))
     ap.add_argument("--scenes", type=int, default=int(os.environ.get("SCENES") or 6))
     ap.add_argument("--style", default=os.environ.get("STYLE") or DEFAULT_STYLE)
-    ap.add_argument("--voice", default=os.environ.get("VOICE") or "female", help="female or male")
-    ap.add_argument("--art", default=os.environ.get("ART") or "kiro", choices=["kiro", "gemini"])
+    ap.add_argument("--voice", default=os.environ.get("VOICE") or "female", help="narrator voice: female or male")
     ap.add_argument("--out", default="out")
-    ap.add_argument("--selftest", action="store_true", help="render a sample SVG and Piper voice without calling Kiro")
+    ap.add_argument("--selftest", action="store_true", help="animate a sample rig with the real Piper voice, no Kiro call")
     a = ap.parse_args(argv)
 
     out = Path(a.out)
     work = out / "work"
     work.mkdir(parents=True, exist_ok=True)
     voices_dir = Path(os.environ.get("PIPER_VOICES", Path.home() / ".cache/piper-voices"))
-    gender = "male" if a.voice.lower().startswith("m") else "female"
+    narrator = "male" if a.voice.lower().startswith("m") else "female"
     style = re.sub(r"\s+", " ", a.style).strip()[:300] or DEFAULT_STYLE
     music = pick_music(Path(__file__).with_name("music"))
+    lang = a.language
 
     if a.selftest:
-        story = validate_story({"title": "Self-test", "characters": "crow", "caption": "self-test", "scenes": [
-            {"narration": "एक प्यासा कौआ पानी ढूँढ रहा था।", "image_prompt": "test"},
-            {"narration": "उसे एक घड़ा मिला।", "image_prompt": "test"}]}, 2)
+        story = validate_story({"title": "प्यासा कौआ", "moral": "मेहनत से हर मुश्किल आसान होती है।", "caption": "self-test",
+                                "cast": [{"id": "crow", "name": "Kalu", "gender": "male", "design": "black crow"}],
+                                "scenes": [{"speaker": "narrator", "narration": "एक प्यासा कौआ पानी ढूँढ रहा था।", "image_prompt": "t",
+                                            "actions": [{"character": "crow", "action": "walk", "move": "enter_left"}]},
+                                           {"speaker": "crow", "narration": "अरे वाह, मुझे एक घड़ा मिल गया!", "image_prompt": "t",
+                                            "actions": [{"character": "crow", "action": "wave"}]}]}, 2)
         svgs = [clean_svg(SAMPLE_SVG)] * 2
         written_by = "selftest"
     else:
@@ -507,56 +562,86 @@ def main(argv: list[str] | None = None) -> int:
             raise MakerError('Give a topic, e.g. --topic "Pyasa kauwa"')
         scenes = max(3, min(10, a.scenes))
         engine = "kiro" if kiro_binary() and os.environ.get("KIRO_API_KEY") else ("gemini" if os.environ.get("GEMINI_API_KEY") else "kiro")
-        log(f"Kiro is writing a {scenes}-scene {a.language} story about: {topic}")
-        story = write_story(topic, a.language, scenes, engine)
+        log(f"Kiro is writing a {scenes}-scene {lang} story about: {topic}")
+        story = write_story(topic, lang, scenes, engine)
         written_by = engine
-        log(f"story: {story['title']}")
+        log(f"story: {story['title']} · cast: {', '.join(c['name'] for c in story['cast'])}")
         svgs = []
-
-    images, voices, tts_used = [], [], set()
-    model = piper_model(a.language, gender, voices_dir)
-    for i, scene in enumerate(story["scenes"]):
-        png = work / f"img{i + 1:02}.png"
-        if a.selftest:
-            render_svg(svgs[i], png)
-        elif a.art == "gemini":
-            log(f"Gemini is drawing scene {i + 1}/{len(story['scenes'])}")
-            cand = gemini_call(GEMINI_IMAGE, {"contents": [{"role": "user", "parts": [{"text": f"{style}. Characters: {story['characters']}. Scene: {scene['image_prompt']}. No text."}]}],
-                                              "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": "9:16"}}})
-            png.write_bytes(gemini_inline(cand))
-        else:
+        for i, scene in enumerate(story["scenes"]):
             log(f"Kiro is drawing scene {i + 1}/{len(story['scenes'])}")
-            svg = draw_scene(story, scene, i, style, svgs[0] if svgs else None)
-            svgs.append(svg)
-            render_svg(svg, png)
-        images.append(png)
+            svgs.append(draw_scene(story, scene, i, style, svgs[0] if svgs else None))
 
-        log(f"voice {i + 1}/{len(story['scenes'])}")
-        wav = work / f"voice{i + 1:02}.wav"
-        tts_used.add(speak_piper(scene["voice_text"], model, wav))
-        voices.append(wav)
+    genders = {c["id"]: c["gender"] for c in story["cast"]}
+    models = {g: piper_model(lang, g, voices_dir) for g in {"female", "male"}}
+    tts_used: set[str] = set()
+
+    def voice(text: str, gender: str, name: str) -> Path:
+        wav = work / f"{name}.wav"
+        tts_used.add(speak_piper(text, models[gender], wav))
+        return wav
+
+    # Clip list: intro (title), the scenes, outro (moral + subscribe).
+    plan_all = {c["id"]: {"action": "idle", "move": "none"} for c in story["cast"]}
+    clips_spec = [("intro", svgs[0], {**plan_all, **{k: {"action": "wave", "move": "none"} for k in list(plan_all)[:1]}}, None,
+                   voice(story["title"] if lang != "hinglish" else story["title"], narrator, "v00-intro"))]
+    for i, scene in enumerate(story["scenes"]):
+        g = genders.get(scene["speaker"], narrator)
+        clips_spec.append((f"s{i + 1:02}", svgs[i], scene["actions"] or plan_all,
+                           scene["speaker"] if scene["speaker"] != "narrator" else None,
+                           voice(scene["voice_text"], g, f"v{i + 1:02}")))
+    outro_line = (MORAL[lang] + story["moral"] + " " if story["moral"] else "") + CTA[lang]
+    clips_spec.append(("outro", svgs[-1], {k: {"action": "celebrate", "move": "none"} for k in plan_all} or plan_all, None,
+                       voice(outro_line, narrator, "v99-outro")))
+
+    clips, durs = [], []
+    for idx, (name, svg, plan, speaker, wav) in enumerate(clips_spec):
+        d = round(duration(wav) + 0.6, 2)
+        frames_dir = work / f"frames-{name}"
+        log(f"animating {name} ({d:.1f}s)")
+        rig = Rig(svg)
+        n = render_frames(rig, d, FPS, plan, speaker, loudness(wav, FPS, int(round(d * FPS)) + 1), frames_dir, W, H)
+        if idx == 1:
+            shutil.copy(frames_dir / "f00000.png", out / "thumbnail.png")
+        clip = work / f"{name}.mp4"
+        run(clip_args(frames_dir, wav, d, idx, clip))
+        shutil.rmtree(frames_dir, ignore_errors=True)
+        clips.append(clip)
+        durs.append(d)
+        log(f"  {n} frames")
+
+    starts = starts_for(durs)
+    narr = [""] + [s["narration"] for s in story["scenes"]] + [(MORAL[lang] + story["moral"]) if story["moral"] else ""]
+    lines = timed_chunks(narr, starts, durs)
+    titles = [(starts[0] + 0.1, starts[0] + durs[0] - 0.2, "Title", story["title"]),
+              (starts[-1] + 0.3, starts[-1] + durs[-1], "Cta", CTA_TEXT[lang])]
+    ass = work / "subtitles.ass"
+    ass.write_text(build_ass(lines, titles), encoding="utf-8")
+    (out / "subtitles.srt").write_text(build_srt(lines), encoding="utf-8")
 
     video = out / "video.mp4"
-    total = assemble(images, voices, [s["narration"] for s in story["scenes"]], work, video, music)
-    run(["ffmpeg", "-y", "-i", str(images[0]), "-frames:v", "1", str(out / "thumbnail.jpg")])
-    run(["ffmpeg", "-y", "-ss", "1", "-i", str(video), "-frames:v", "1", str(out / "preview.jpg")])
+    log("joining scenes with transitions, subtitles and music")
+    run(final_args(clips, durs, ass, music, video))
+    total = sum(durs) - XFADE * (len(durs) - 1)
+    run(["ffmpeg", "-y", "-i", str(out / "thumbnail.png"), "-q:v", "3", str(out / "thumbnail.jpg")])
+    (out / "thumbnail.png").unlink(missing_ok=True)
+    run(["ffmpeg", "-y", "-ss", f"{starts[1] + 1:.2f}", "-i", str(video), "-frames:v", "1", str(out / "preview.jpg")])
     scenes_dir = out / "scenes"
     scenes_dir.mkdir(exist_ok=True)
-    for p in work.glob("img*.svg"):
-        shutil.copy(p, scenes_dir / p.name)  # editable drawings
+    for i, svg in enumerate(svgs):
+        (scenes_dir / f"scene{i + 1:02}.svg").write_text(svg, encoding="utf-8")  # editable drawings
 
-    caption = "\n\n".join(x for x in [story["title"], story["caption"], ("Moral: " + story["moral"]) if story["moral"] else "", " ".join(story["hashtags"]), "AI-generated cartoon"] if x)
+    caption = "\n\n".join(x for x in [story["title"], story["caption"], (MORAL[lang] + story["moral"]) if story["moral"] else "", " ".join(story["hashtags"]), "AI-generated cartoon"] if x)
     (out / "caption.txt").write_text(caption + "\n", encoding="utf-8")
-    (out / "story.json").write_text(json.dumps({**story, "written_by": written_by, "art": "selftest" if a.selftest else a.art,
-                                                "voice": "+".join(sorted(tts_used)), "seconds": round(total, 1)}, ensure_ascii=False, indent=2), encoding="utf-8")
-    shutil.copy(work / "subtitles.srt", out / "subtitles.srt")
+    (out / "story.json").write_text(json.dumps({**story, "written_by": written_by, "voice": "+".join(sorted(tts_used)), "seconds": round(total, 1)},
+                                               ensure_ascii=False, indent=2), encoding="utf-8")
     shutil.rmtree(work, ignore_errors=True)
 
     log(f"done: {video} ({total:.0f}s, {video.stat().st_size / 1e6:.1f} MB)")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
-            f.write(f"## 🎬 {story['title']}\n\n- {total:.0f} seconds, {len(story['scenes'])} scenes\n- Story: {written_by} · Art: {'selftest' if a.selftest else a.art} · Voice: {'+'.join(sorted(tts_used))}\n"
+            f.write(f"## 🎬 {story['title']}\n\n- {total:.0f} seconds, {len(story['scenes'])} scenes + intro + ending\n"
+                    f"- Story and drawings: {written_by} · Voice: {'+'.join(sorted(tts_used))}\n"
                     f"- Download: **Artifacts → cartoon-video** (below)\n\n### Caption\n\n```\n{caption}\n```\n")
     return 0
 
