@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><defs><radialGradient xmlns="http://www.w3.org/2000/svg" id="m-kauwa-bread" cx="0.35" cy="0.3" r="0.8">
+<stop offset="0" stop-color="#fcd34d" />
+<stop offset="1" stop-color="#d97706" />
+</radialGradient>
+<radialGradient xmlns="http://www.w3.org/2000/svg" id="m-kauwa-crowBody" cx="0.4" cy="0.3" r="0.8">
+<stop offset="0" stop-color="#4b5563" />
+<stop offset="1" stop-color="#1f2937" />
+</radialGradient>
+</defs><g xmlns="http://www.w3.org/2000/svg" id="char-kauwa" data-pivot="460 1240">
+<ellipse cx="460" cy="1005" rx="190" ry="215" fill="url(#m-kauwa-crowBody)" stroke="#111827" stroke-width="12" />
+<ellipse cx="460" cy="1070" rx="110" ry="120" fill="#4b5563" opacity="0.5" />
+<path d="M600 1130 Q720 1180 780 1250 Q690 1230 590 1190Z" fill="#374151" stroke="#111827" stroke-width="10" stroke-linejoin="round" />
+<g class="leg-left" data-pivot="400 1195">
+<path d="M400 1195 L400 1235" stroke="#f59e0b" stroke-width="14" stroke-linecap="round" />
+<path d="M370 1244 L400 1232 L430 1244" stroke="#f59e0b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+</g>
+<g class="leg-right" data-pivot="520 1195">
+<path d="M520 1195 L520 1235" stroke="#f59e0b" stroke-width="14" stroke-linecap="round" />
+<path d="M490 1244 L520 1232 L550 1244" stroke="#f59e0b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+</g>
+<g class="arm-left" data-pivot="300 1010">
+<path d="M300 1000 Q235 1060 280 1140 Q335 1110 335 1030Z" fill="#374151" stroke="#111827" stroke-width="10" stroke-linejoin="round" />
+</g>
+<g class="arm-right" data-pivot="620 1010">
+<path d="M620 1000 Q685 1060 640 1140 Q585 1110 585 1030Z" fill="#374151" stroke="#111827" stroke-width="10" stroke-linejoin="round" />
+</g>
+<g class="head" data-pivot="460 860">
+<circle cx="460" cy="720" r="150" fill="url(#m-kauwa-crowBody)" stroke="#111827" stroke-width="12" />
+<path d="M420 580 Q410 530 440 520 Q450 555 465 575Z" fill="#1f2937" stroke="#111827" stroke-width="8" stroke-linejoin="round" />
+<path d="M470 575 Q480 520 515 525 Q505 560 500 585Z" fill="#1f2937" stroke="#111827" stroke-width="8" stroke-linejoin="round" />
+<ellipse cx="365" cy="775" rx="30" ry="18" fill="#f472b6" opacity="0.6" />
+<ellipse cx="555" cy="775" rx="30" ry="18" fill="#f472b6" opacity="0.6" />
+<g class="brow-left" data-pivot="400 650">
+<path d="M360 660 Q400 630 440 650" stroke="#111827" stroke-width="12" stroke-linecap="round" fill="none" />
+</g>
+<g class="brow-right" data-pivot="520 650">
+<path d="M480 650 Q520 630 560 660" stroke="#111827" stroke-width="12" stroke-linecap="round" fill="none" />
+</g>
+<g class="eyes" data-pivot="460 710">
+<circle cx="400" cy="710" r="52" fill="#fff" stroke="#111827" stroke-width="8" />
+<circle cx="520" cy="710" r="52" fill="#fff" stroke="#111827" stroke-width="8" />
+<circle cx="410" cy="715" r="26" fill="#111827" />
+<circle cx="510" cy="715" r="26" fill="#111827" />
+<circle cx="419" cy="705" r="10" fill="#fff" />
+<circle cx="519" cy="705" r="10" fill="#fff" />
+<circle cx="403" cy="725" r="5" fill="#fff" />
+<circle cx="503" cy="725" r="5" fill="#fff" />
+</g>
+<g class="mouth">
+<path d="M395 815 Q460 850 525 815" stroke="#111827" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.0" />
+</g>
+<g class="mouth-open" opacity="0">
+<ellipse cx="460" cy="810" rx="40" ry="30" fill="#7f1d1d" stroke="#111827" stroke-width="8" />
+</g>
+<path d="M410 770 L510 770 L478 830 Q460 845 442 830Z" fill="#f59e0b" stroke="#b45309" stroke-width="8" stroke-linejoin="round" />
+<path d="M420 785 L500 785" stroke="#b45309" stroke-width="5" stroke-linecap="round" />
+<circle cx="460" cy="880" r="85" fill="url(#m-kauwa-bread)" stroke="#92400e" stroke-width="10" />
+<path d="M410 850 Q440 835 470 845" stroke="#fef3c7" stroke-width="8" stroke-linecap="round" fill="none" />
+<circle cx="440" cy="900" r="6" fill="#92400e" opacity="0.6" />
+<circle cx="490" cy="895" r="6" fill="#92400e" opacity="0.6" />
+<circle cx="470" cy="925" r="6" fill="#92400e" opacity="0.6" />
+</g>
+</g>
+
+</svg>

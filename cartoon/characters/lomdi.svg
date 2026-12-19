@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><defs><radialGradient xmlns="http://www.w3.org/2000/svg" id="m-lomdi-foxBody" cx="0.4" cy="0.3" r="0.8">
+<stop offset="0" stop-color="#fb923c" />
+<stop offset="1" stop-color="#f97316" />
+</radialGradient>
+</defs><g xmlns="http://www.w3.org/2000/svg" id="char-lomdi" data-pivot="200 1420">
+<g class="tail" data-pivot="110 1330">
+<path d="M115 1360 Q20 1380 -20 1290 Q-40 1190 40 1150 Q110 1130 130 1230 Q140 1300 115 1360Z" fill="#fb923c" stroke="#7c2d12" stroke-width="12" stroke-linejoin="round" />
+<path d="M-20 1290 Q-40 1190 40 1150 Q70 1190 55 1230 Q10 1230 -20 1290Z" fill="#fff7ed" stroke="#7c2d12" stroke-width="10" stroke-linejoin="round" />
+</g>
+<ellipse cx="200" cy="1285" rx="125" ry="135" fill="url(#m-lomdi-foxBody)" stroke="#7c2d12" stroke-width="12" />
+<ellipse cx="220" cy="1315" rx="72" ry="95" fill="#fff7ed" />
+<g class="leg-left" data-pivot="150 1380">
+<path d="M150 1375 L150 1410" stroke="#f97316" stroke-width="44" stroke-linecap="round" />
+<ellipse cx="160" cy="1415" rx="40" ry="20" fill="#7c2d12" stroke="#7c2d12" stroke-width="6" />
+</g>
+<g class="leg-right" data-pivot="250 1380">
+<path d="M250 1375 L250 1410" stroke="#f97316" stroke-width="44" stroke-linecap="round" />
+<ellipse cx="260" cy="1415" rx="40" ry="20" fill="#7c2d12" stroke="#7c2d12" stroke-width="6" />
+</g>
+<g class="arm-left" data-pivot="95 1250">
+<path d="M95 1245 Q55 1290 80 1340" stroke="#7c2d12" stroke-width="40" stroke-linecap="round" fill="none" />
+<path d="M95 1245 Q55 1290 80 1340" stroke="#f97316" stroke-width="22" stroke-linecap="round" fill="none" />
+</g>
+<g class="arm-right" data-pivot="305 1250">
+<path d="M305 1245 Q345 1290 320 1340" stroke="#7c2d12" stroke-width="40" stroke-linecap="round" fill="none" />
+<path d="M305 1245 Q345 1290 320 1340" stroke="#f97316" stroke-width="22" stroke-linecap="round" fill="none" />
+</g>
+<g class="head" data-pivot="210 1190">
+<path d="M110 1050 L100 900 L215 995Z" fill="#f97316" stroke="#7c2d12" stroke-width="12" stroke-linejoin="round" />
+<path d="M100 900 L112 960 L150 975 L180 965Z" fill="#7c2d12" />
+<path d="M270 1000 L355 895 L380 1050Z" fill="#f97316" stroke="#7c2d12" stroke-width="12" stroke-linejoin="round" />
+<path d="M355 895 L335 960 L300 975 L275 985Z" fill="#7c2d12" />
+<ellipse cx="235" cy="1100" rx="150" ry="115" fill="url(#m-lomdi-foxBody)" stroke="#7c2d12" stroke-width="12" />
+<path d="M130 1150 Q180 1210 250 1190 Q330 1215 350 1150 Q300 1130 235 1150 Q170 1130 130 1150Z" fill="#fff7ed" />
+<ellipse cx="310" cy="1150" rx="68" ry="46" fill="#fff7ed" stroke="#7c2d12" stroke-width="8" />
+<ellipse cx="150" cy="1140" rx="26" ry="16" fill="#f472b6" opacity="0.6" />
+<g class="brow-left" data-pivot="195 1030">
+<path d="M160 1050 Q195 1015 230 1030" stroke="#7c2d12" stroke-width="12" stroke-linecap="round" fill="none" />
+</g>
+<g class="brow-right" data-pivot="285 1030">
+<path d="M250 1030 Q285 1015 320 1050" stroke="#7c2d12" stroke-width="12" stroke-linecap="round" fill="none" />
+</g>
+<g class="eyes" data-pivot="240 1085">
+<circle cx="195" cy="1085" r="40" fill="#fff" stroke="#7c2d12" stroke-width="8" />
+<circle cx="285" cy="1085" r="40" fill="#fff" stroke="#7c2d12" stroke-width="8" />
+<circle cx="208" cy="1068" r="21" fill="#111827" />
+<circle cx="298" cy="1068" r="21" fill="#111827" />
+<circle cx="215" cy="1059" r="8" fill="#fff" />
+<circle cx="305" cy="1059" r="8" fill="#fff" />
+<circle cx="203" cy="1076" r="4" fill="#fff" />
+<circle cx="293" cy="1076" r="4" fill="#fff" />
+</g>
+<ellipse cx="350" cy="1132" rx="20" ry="14" fill="#000" />
+<ellipse cx="344" cy="1127" rx="6" ry="4" fill="#fff" opacity="0.6" />
+<g class="mouth" opacity="0">
+<path d="M270 1175 Q315 1200 360 1170" stroke="#7c2d12" stroke-width="8" stroke-linecap="round" fill="none" />
+</g>
+<g class="mouth-open">
+<path d="M270 1170 Q315 1235 362 1168 Q315 1180 270 1170Z" fill="#7f1d1d" stroke="#7c2d12" stroke-width="8" stroke-linejoin="round" />
+<ellipse cx="318" cy="1204" rx="18" ry="11" fill="#f472b6" />
+</g>
+<path d="M290 1215 Q285 1245 300 1250 Q315 1245 310 1218Z" fill="#7dd3fc" stroke="#38bdf8" stroke-width="4" />
+</g>
+</g>
+
+</svg>
