@@ -24,8 +24,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ACTIONS = ("idle", "talk", "walk", "run", "jump", "wave", "dance", "fall", "sit", "celebrate")
+EMOTIONS = ("neutral", "happy", "laughing", "sad", "angry", "surprised", "worried")
 MOVES = ("none", "enter_left", "enter_right", "exit_left", "exit_right")
-PARTS = ("eyes", "mouth", "mouth-open", "arm-left", "arm-right", "leg-left", "leg-right", "head", "tail")
+PARTS = ("eyes", "mouth", "mouth-open", "arm-left", "arm-right", "leg-left", "leg-right", "head", "tail",
+         "brow-left", "brow-right", "tear")
+SVG = "{http://www.w3.org/2000/svg}"
 NUM = r"-?\d*\.?\d+(?:e-?\d+)?"
 
 
@@ -114,8 +117,33 @@ class Character:
             for c in classes(e) & set(PARTS):
                 where = "top" if c.startswith(("arm", "leg")) else ("bottom" if c == "head" else "center")
                 self.parts.setdefault(c, []).append(Part(e, where))
-        for p in self.parts.get("mouth-open", []):
+        self._add_face(el)
+        for p in self.parts.get("mouth-open", []) + self.parts.get("tear", []):
             p.show(False)
+
+    def _add_face(self, el: ET.Element) -> None:
+        """Eyebrows (for expressions) and a tear drop, drawn just above / below the eyes if Kiro did not."""
+        eyes = self.parts.get("eyes")
+        if not eyes:
+            return
+        b = bbox(eyes[0].el)
+        if not b:
+            return
+        x0, y0, x1, y1 = b
+        w, h = max(20.0, x1 - x0), max(20.0, y1 - y0)
+        parent = next((e for e in el.iter() if eyes[0].el in list(e)), el)
+        if not self.parts.get("brow-left"):
+            for side, cx in (("brow-left", x0 + w * 0.25), ("brow-right", x0 + w * 0.75)):
+                g = ET.SubElement(parent, SVG + "g", {"class": side, "data-pivot": f"{cx:.1f} {y0 - h * 0.3:.1f}"})
+                ET.SubElement(g, SVG + "path", {"d": f"M{cx - w * 0.16:.1f} {y0 - h * 0.3:.1f} L{cx + w * 0.16:.1f} {y0 - h * 0.3:.1f}",
+                                               "stroke": "#1f2937", "stroke-width": f"{max(5.0, h * 0.12):.1f}", "stroke-linecap": "round", "fill": "none"})
+                self.parts.setdefault(side, []).append(Part(g, "center"))
+        if not self.parts.get("tear"):
+            tx, ty, r = x0 + w * 0.2, y1 + h * 0.1, max(6.0, h * 0.12)
+            g = ET.SubElement(parent, SVG + "g", {"class": "tear", "data-pivot": f"{tx:.1f} {ty:.1f}"})
+            ET.SubElement(g, SVG + "path", {"d": f"M{tx:.1f} {ty - r * 1.6:.1f} Q{tx + r:.1f} {ty:.1f} {tx:.1f} {ty + r:.1f} Q{tx - r:.1f} {ty:.1f} {tx:.1f} {ty - r * 1.6:.1f} Z",
+                                           "fill": "#60a5fa", "stroke": "#1d4ed8", "stroke-width": "2"})
+            self.parts.setdefault("tear", []).append(Part(g, "center"))
 
     def each(self, name: str):
         return self.parts.get(name, [])
@@ -133,15 +161,17 @@ class Rig:
         cid = cid.lower()
         return next((c for c in self.chars if c.id == cid), None)
 
-    def frame(self, t: float, dur: float, plan: dict[str, dict], speaking: str | None, loud: float) -> str:
+    def frame(self, t: float, dur: float, plan: dict[str, dict], speaking: str | None, loud: float,
+              emotions: dict[str, str] | None = None) -> str:
         """speaking = id of the character talking right now (None = narrator or silence)."""
+        emotions = emotions or {}
         for i, c in enumerate(self.clouds):
             c.set(dx=((18 + 6 * i) * t) % 400 - 40 * i)
         for i, s in enumerate(self.sway):
             s.set(rot=2.5 * math.sin(2 * math.pi * t / 2.4 + i))
         for c in self.chars:
             pose(c, plan.get(c.id, {"action": "idle", "move": "none"}), t, dur, speaking == c.id, loud,
-                 listening=speaking is not None and speaking != c.id)
+                 listening=speaking is not None and speaking != c.id, emotion=emotions.get(c.id, "neutral"))
         return ET.tostring(self.root, encoding="unicode")
 
 
@@ -150,7 +180,8 @@ def ease(p: float) -> float:
     return p * p * (3 - 2 * p)
 
 
-def pose(c: Character, plan: dict, t: float, dur: float, speaking: bool, loud: float, listening: bool = False) -> None:
+def pose(c: Character, plan: dict, t: float, dur: float, speaking: bool, loud: float, listening: bool = False,
+         emotion: str = "neutral") -> None:
     action, move = plan.get("action", "idle"), plan.get("move", "none")
     ph = c.index * 1.3
     dx = dy = rot = 0.0
@@ -215,6 +246,23 @@ def pose(c: Character, plan: dict, t: float, dur: float, speaking: bool, loud: f
         head = 5 * max(0.0, math.sin(2 * math.pi * t / 1.2 + ph))
         rot += 2.0
 
+    if emotion == "laughing":
+        dy -= 8 * abs(math.sin(2 * math.pi * t / 0.3))
+        head += 4 * math.sin(2 * math.pi * t / 0.3)
+    elif emotion == "sad":
+        head -= 6
+        sy *= 0.97
+        limb["arm-left"] *= 0.4
+        limb["arm-right"] *= 0.4
+    elif emotion == "angry":
+        dx += 3 * math.sin(2 * math.pi * t / 0.08)  # shaking
+        limb.update({"arm-left": 25, "arm-right": -25})
+    elif emotion == "surprised":
+        dy -= 10 * max(0.0, 1 - t / 0.3)
+        limb.update({"arm-left": 70, "arm-right": -70})
+    elif emotion == "worried":
+        head = 3 * math.sin(2 * math.pi * t / 0.5)
+
     c.body.set(dx=dx, dy=dy, rot=rot, sx=sx, sy=sy)
     for name, angle in limb.items():
         for p in c.each(name):
@@ -224,20 +272,71 @@ def pose(c: Character, plan: dict, t: float, dur: float, speaking: bool, loud: f
     for p in c.each("tail"):
         p.set(rot=10 * math.sin(2 * math.pi * t / 0.9 + ph))
 
+    face = FACES.get(emotion, FACES["neutral"])
     period = 3.1 + 0.7 * c.index  # blink
     closed = (t + ph) % period < 0.13
     for p in c.each("eyes"):
-        p.set(sy=0.1 if closed else 1.0)
+        p.set(sx=face["eyes"], sy=0.1 if closed else face["eyes"] * face["squint"])
+    for p in c.each("brow-left"):
+        p.set(dy=face["brow_dy"], rot=face["brow_rot"])
+    for p in c.each("brow-right"):
+        p.set(dy=face["brow_dy"], rot=-face["brow_rot"])
+    for p in c.each("tear"):
+        p.show(emotion == "sad")
+        p.set(dy=(t * 60) % 70)
 
-    open_mouth = speaking and loud > 0.28
+    open_mouth = (speaking and loud > 0.28) or emotion in ("laughing", "surprised") and not speaking
     if c.each("mouth-open"):
         for p in c.each("mouth-open"):
             p.show(open_mouth)
+            p.set(sx=0.7 if emotion == "surprised" else 1.0, sy=(0.6 + 0.4 * abs(math.sin(2 * math.pi * t / 0.3))) if emotion == "laughing" else 1.0)
         for p in c.each("mouth"):
             p.show(not open_mouth)
+            p.set(sy=face["mouth"])
     else:
         for p in c.each("mouth"):
-            p.set(sy=1.0 + (1.4 * loud if speaking else 0.0))
+            p.set(sy=face["mouth"] * (1.0 + (1.4 * loud if speaking else 0.0)))
+
+
+# Eye size, squint, eyebrow lift / tilt and mouth shape per emotion. mouth -1 = smile flipped into a frown.
+FACES = {
+    "neutral": {"eyes": 1.0, "squint": 1.0, "brow_dy": 0, "brow_rot": 0, "mouth": 1.0},
+    "happy": {"eyes": 1.0, "squint": 0.85, "brow_dy": -6, "brow_rot": 0, "mouth": 1.2},
+    "laughing": {"eyes": 1.0, "squint": 0.45, "brow_dy": -8, "brow_rot": 0, "mouth": 1.3},
+    "sad": {"eyes": 0.95, "squint": 0.9, "brow_dy": -4, "brow_rot": -16, "mouth": -1.0},
+    "angry": {"eyes": 0.95, "squint": 0.75, "brow_dy": 6, "brow_rot": 20, "mouth": 0.35},
+    "surprised": {"eyes": 1.25, "squint": 1.0, "brow_dy": -16, "brow_rot": 0, "mouth": 1.0},
+    "worried": {"eyes": 1.1, "squint": 1.0, "brow_dy": -6, "brow_rot": -10, "mouth": -0.6},
+}
+
+
+def action_sounds(plan: dict[str, dict], dur: float, index_of: dict[str, int]) -> list[tuple[float, str]]:
+    """Sound effects that match what the characters do (same timing as pose())."""
+    ev: list[tuple[float, str]] = []
+    for cid, p in plan.items():
+        ph = index_of.get(cid, 0) * 1.3
+        action, move = p.get("action", "idle"), p.get("move", "none")
+        if action == "jump":
+            k = 0
+            while (t := (k - ph / (2 * math.pi)) * 1.0) < dur:
+                if t >= 0:
+                    ev.append((t, "boing"))
+                k += 1
+        elif action == "fall":
+            ev.append((0.65, "thud"))
+        elif action == "celebrate":
+            ev.append((0.2, "sparkle"))
+        elif action in ("walk", "run"):
+            period = 0.36 if action == "run" else 0.56
+            t = 0.0
+            while t < dur:
+                ev.append((t, "step"))
+                t += period / 2
+        if move.startswith("enter"):
+            ev.append((0.05, "whoosh"))
+        elif move.startswith("exit"):
+            ev.append((0.4 * dur, "whoosh"))
+    return ev
 
 
 def loudness(wav_path: Path, fps: int, frames: int) -> list[float]:
@@ -264,7 +363,7 @@ def loudness(wav_path: Path, fps: int, frames: int) -> list[float]:
 
 
 def render(rig: Rig, dur: float, fps: int, plan: dict[str, dict], speaking, levels: list[float],
-           folder: Path, width: int, height: int) -> int:
+           folder: Path, width: int, height: int, emotions=None) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     frames = max(1, int(round(dur * fps)))
     def who(i: int) -> str | None:
@@ -272,7 +371,10 @@ def render(rig: Rig, dur: float, fps: int, plan: dict[str, dict], speaking, leve
             return speaking(i / fps)
         return speaking
 
-    svgs = [rig.frame(i / fps, dur, plan, who(i), levels[i] if i < len(levels) else 0.0) for i in range(frames)]
+    def feel(i: int) -> dict[str, str]:
+        return emotions(i / fps) if callable(emotions) else (emotions or {})
+
+    svgs = [rig.frame(i / fps, dur, plan, who(i), levels[i] if i < len(levels) else 0.0, feel(i)) for i in range(frames)]
 
     def one(i: int) -> None:
         out = folder / f"f{i:05}.png"

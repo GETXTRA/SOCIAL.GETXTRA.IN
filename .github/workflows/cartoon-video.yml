@@ -22,6 +22,18 @@ on:
         type: choice
         options: [female, male]
         default: female
+      characters:
+        description: "Apne saved characters (ids, e.g. chiku,bholu) - khaali = naye characters"
+        required: false
+      save_characters:
+        description: "Is video ke naye characters save karein (agle videos mein same character)"
+        type: boolean
+        default: false
+      music:
+        description: "Background music"
+        type: choice
+        options: [auto, happy, calm, adventure, funny, sad, "off"]
+        default: auto
       style:
         description: "Art style (optional)"
         required: false
@@ -34,7 +46,7 @@ on:
     paths: ["cartoon/**", ".github/workflows/cartoon-video.yml"]
 
 permissions:
-  contents: read
+  contents: write   # only used to save characters into cartoon/characters when asked
 
 jobs:
   make:
@@ -89,13 +101,26 @@ jobs:
           SCENES: ${{ inputs.scenes || '6' }}
           VOICE: ${{ inputs.voice || 'female' }}
           STYLE: ${{ inputs.style }}
+          CHARACTERS: ${{ inputs.characters }}
+          SAVE_CHARACTERS: ${{ inputs.save_characters }}
+          MUSIC: ${{ inputs.music || 'auto' }}
         run: |
           export TOPIC="${INPUT_TOPIC:-$TOPIC}"
           python3 cartoon/make_video.py --out out
 
+      - name: Save new characters to the repository
+        if: github.event_name == 'workflow_dispatch' && inputs.save_characters
+        run: |
+          git config user.name "cartoon-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cartoon/characters
+          if git diff --cached --quiet; then echo "No new characters"; exit 0; fi
+          git commit -m "Save cartoon characters: $(git diff --cached --name-only | grep json | xargs -n1 basename | sed 's/.json//' | paste -sd, -)"
+          git push
+
       - name: Pipeline self-test (no Kiro call)
         if: github.event_name == 'push'
-        run: python3 cartoon/make_video.py --selftest --out out
+        run: python3 cartoon/make_video.py --selftest --save-characters --out out
 
       - uses: actions/upload-artifact@v4
         if: always()

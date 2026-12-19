@@ -9,6 +9,10 @@ Topic do, aur GitHub apne aap 9:16 cartoon video bana dega (YouTube Shorts / Ins
 5. **Video:** title wala intro, ant mein seekh aur "Like, Share, Subscribe", scenes ke beech alag-alag transitions, karaoke subtitles (bolta hua shabd peela hota hai) aur optional music.
 6. **Awaaz:** narrator ki awaaz alag hoti hai, aur har character apni (male/female) awaaz mein bolta hai.
 
+7. **Chehre ke bhaav:** khush, hansna, dukhi (aansu ke saath), gussa, hairaan aur pareshaan. Bhauhein, aankhen, munh aur shareer har dialogue ke hisaab se badalte hain, aur sunne wala bhi react karta hai.
+8. **Music aur sound effects:** code se bana background music (copyright-free; mood: happy, calm, adventure, funny, sad). Music bolte waqt apne aap dheema ho jaata hai. Sound effects: koodne par boing, girne par dhap, chalne par kadmon ki aawaz, andar aane par whoosh, khushi par sparkle. Background aawazein bhi: chidiya, hawa, baarish.
+9. **Apne fixed characters:** "save characters" tick karke video banao. Agli baar "characters" mein unki id (jaise `chiku,bholu`) likho, aur wahi character har video mein bilkul same dikhega.
+
 ## Ek baar setup
 
 GitHub → repo → **Settings → Secrets and variables → Actions → New repository secret**
@@ -27,6 +31,16 @@ GitHub → repo → **Settings → Secrets and variables → Actions → New rep
 - `subtitles.srt`
 - `story.json`
 - `scenes/*.svg` (drawings, edit bhi kar sakte ho)
+
+## Options (Run workflow mein)
+
+| Option | Matlab |
+|---|---|
+| characters | saved characters ki ids, jaise `chiku,bholu` (khaali = Kiro naye characters banayega) |
+| save characters | is video ke naye characters save karo |
+| music | auto (kahani ke hisaab se), happy, calm, adventure, funny, sad, off |
+
+Apna gaana lagana ho to `cartoon/music/` mein royalty-free mp3 daal do; wahi baj jayega.
 
 ## Roz apne aap
 

@@ -122,7 +122,8 @@ class MakerTest(unittest.TestCase):
                                           {"speaker": "someone", "narration": "Then...", "image_prompt": "y", "actions": [{"character": "chiku", "action": "teleport", "move": "enter_left"}]}]}, 6)
         self.assertEqual([c["id"] for c in s["cast"]], ["chiku"])
         self.assertEqual(s["scenes"][0]["actions"], {"chiku": {"action": "idle", "move": "none"}})
-        self.assertEqual(s["scenes"][0]["lines"], [{"speaker": "chiku", "text": "Hi!", "voice_text": "Hi!"}], "old single-line format still works")
+        self.assertEqual(s["scenes"][0]["lines"], [{"speaker": "chiku", "text": "Hi!", "voice_text": "Hi!", "emotion": "happy", "listener_emotion": "neutral"}],
+                         "old single-line format still works")
         self.assertEqual(s["scenes"][1]["speaker"], "narrator")
         self.assertEqual(s["scenes"][1]["actions"]["chiku"], {"action": "idle", "move": "enter_left"})
         self.assertIn("chiku (Chiku): white bunny", s["characters"])
@@ -145,6 +146,65 @@ class MakerTest(unittest.TestCase):
         p = mv.svg_prompt(st, st["scenes"][0], 0, "flat", None)
         for word in ('<g id="char-ID"', "arm-left", "mouth-open", "data-pivot", '<g class="sway"', "all main characters"):
             self.assertIn(word, p)
+
+
+class UpgradeTest(unittest.TestCase):
+    def test_emotions_sfx_ambience_music_are_validated(self):
+        s = mv.validate_story({"music": "funny", "cast": [{"id": "a"}],
+                               "scenes": [{"image_prompt": "x", "ambience": "birds", "sfx": [{"sound": "boing", "line": 5}, {"sound": "laser"}],
+                                           "lines": [{"speaker": "a", "text": "Wow!", "emotion": "surprised", "listener_emotion": "furious"}]},
+                                          {"image_prompt": "y", "ambience": "lava", "lines": [{"speaker": "narrator", "text": "End"}]}]}, 6)
+        self.assertEqual(s["music"], "funny")
+        sc = s["scenes"][0]
+        self.assertEqual((sc["ambience"], sc["sfx"]), ("birds", [{"sound": "boing", "line": 0}]))
+        self.assertEqual((sc["lines"][0]["emotion"], sc["lines"][0]["listener_emotion"]), ("surprised", "neutral"))
+        self.assertEqual(s["scenes"][1]["ambience"], "none")
+        p = mv.story_prompt("t", "hindi", 4)
+        for word in ('"emotion"', "laughing", '"ambience"', "boing", '"music"'):
+            self.assertIn(word, p)
+
+    def test_emotion_track(self):
+        segs = [{"start": 0.0, "end": 1.0, "speaker": "a", "emotion": "sad", "listener_emotion": "worried"},
+                {"start": 1.3, "end": 2.0, "speaker": "b", "emotion": "happy", "listener_emotion": "laughing"}]
+        feel = mv.emotion_track(segs, ["a", "b"])
+        self.assertEqual(feel(0.5), {"a": "sad", "b": "worried"})
+        self.assertEqual(feel(1.5), {"a": "laughing", "b": "happy"})
+
+    def test_mascot_save_and_place_keeps_the_same_character(self):
+        import tempfile
+        svg = mv.clean_svg(mv.SAMPLE_SVG)
+        story = mv.validate_story({"cast": [{"id": "crow", "name": "Kalu", "gender": "male", "design": "black crow"}],
+                                   "scenes": [{"image_prompt": "x", "lines": [{"speaker": "crow", "text": "Hi"}]}] * 2}, 2)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(mv.save_characters([svg], story, Path(d)), ["crow"])
+            rig = (Path(d) / "crow.svg").read_text()
+            self.assertIn('id="m-crow-body"', rig)
+            self.assertIn("url(#m-crow-body)", rig)
+            self.assertNotIn('id="sky"', rig, "only the gradients the character uses")
+            mascots = mv.load_mascots("crow", Path(d))
+            with self.assertRaisesRegex(mv.MakerError, "not found"):
+                mv.load_mascots("ghost", Path(d))
+        self.assertEqual(mascots["crow"]["name"], "Kalu")
+
+        background = mv.clean_svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">' + '<rect width="10" height="10"/>' * 8
+                                  + '<g id="char-crow" data-pivot="300 1400" data-scale="0.8"/></svg>')
+        placed = mv.place_mascots(background, mascots)
+        import animate
+        r = animate.Rig(placed)
+        self.assertEqual([c.id for c in r.chars], ["crow"])
+        self.assertEqual((r.chars[0].body.px, r.chars[0].body.py), (300.0, 1400.0))
+        self.assertTrue(r.chars[0].each("arm-right") and r.chars[0].each("mouth-open"))
+        self.assertIn("translate(300.0 1400.0) scale(0.800) translate(-540.0 -1440.0)", placed)
+        self.assertIn('id="m-crow-body"', placed)
+        # placeholder forgotten by Kiro: the character is still added
+        self.assertIn('id="char-crow"', mv.place_mascots(mv.clean_svg('<svg xmlns="http://www.w3.org/2000/svg">' + "<rect/>" * 8 + "</svg>"), mascots))
+
+        st = mv.validate_story({"cast": [{"id": "crow", "design": "something else"}, {"id": "mouse", "name": "Mini"}],
+                                "scenes": [{"image_prompt": "x", "lines": [{"speaker": "crow", "text": "Hi"}]}] * 2}, 2, list(mascots.values()))
+        self.assertEqual([c["id"] for c in st["cast"]], ["crow", "mouse"])
+        self.assertEqual(st["cast"][0]["design"], "black crow", "saved design wins")
+        self.assertIn("FIXED", mv.story_prompt("t", "hindi", 3, list(mascots.values())))
+        self.assertIn("Do NOT draw these ready-made characters: crow", mv.svg_prompt(st, st["scenes"][0], 0, "flat", None, {"crow"}))
 
 
 if __name__ == "__main__":

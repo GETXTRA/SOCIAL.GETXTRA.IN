@@ -58,6 +58,44 @@ class AnimateTest(unittest.TestCase):
         self.assertGreater(len(heads), 2, "heads move while talking/listening")
         self.assertGreater(len(arms), 2, "speaker gestures")
 
+    def test_expressions_change_the_face(self):
+        crow = self.rig.chars[0]
+        self.assertTrue(crow.each("brow-left") and crow.each("tear"), "eyebrows and tear are added when missing")
+        sad = self.rig.frame(1.0, 4, {}, None, 0, {"crow": "sad"})
+        happy = self.rig.frame(1.0, 4, {}, None, 0, {"crow": "happy"})
+        self.assertIn("scale(1.000 -1.000)", transform(sad, "mouth"), "smile flips into a frown")
+        self.assertIn('class="tear" data-pivot', sad)
+        self.assertIn('display="inline"', sad.split('class="tear"')[1][:300])
+        self.assertIn('display="none"', happy.split('class="tear"')[1][:300])
+        angry = self.rig.frame(1.0, 4, {}, None, 0, {"crow": "angry"})
+        self.assertIn("rotate(20.00)", transform(angry, "brow-left"))
+        self.assertIn("rotate(-20.00)", transform(angry, "brow-right"))
+        surprised = self.rig.frame(1.0, 4, {}, None, 0, {"crow": "surprised"})
+        self.assertIn('class="mouth-open" display="inline"', surprised)
+        self.assertIn("scale(1.250 1.250)", transform(surprised, "eyes"))
+
+    def test_action_sounds(self):
+        ev = animate.action_sounds({"a": {"action": "jump"}, "b": {"action": "fall", "move": "enter_left"}, "c": {"action": "walk"}}, 3.0, {"a": 0, "b": 1, "c": 2})
+        names = [n for _, n in ev]
+        self.assertEqual(names.count("boing"), 3)
+        self.assertIn((0.65, "thud"), ev)
+        self.assertIn((0.05, "whoosh"), ev)
+        self.assertGreater(names.count("step"), 8)
+
+    def test_synth_music_and_effects(self):
+        import audio
+        with tempfile.TemporaryDirectory() as d:
+            m = audio.music("happy", 4, Path(d) / "m.wav", seed=3)
+            fx = audio.track([(0.1, "boing"), (0.6, "thud"), (1.0, "chime"), (1.5, "whoosh"), (2.0, "pop"), (2.2, "splash"), (2.5, "step"), (2.7, "sparkle"), (9, "boing")],
+                             3.0, Path(d) / "fx.wav", "birds")
+            for f, secs in ((m, 5.0), (fx, 3.0)):
+                with wave.open(str(f)) as w:
+                    self.assertAlmostEqual(w.getnframes() / w.getframerate(), secs, delta=0.05)
+                    data = w.readframes(w.getnframes())
+                self.assertGreater(max(abs(v) for v in struct.unpack(f"<{len(data) // 2}h", data)), 3000, f"{f.name} is not silent")
+            for mood in audio.MOODS:
+                audio.music(mood, 1.5, Path(d) / f"{mood}.wav")
+
     def test_rig_without_parts_still_animates(self):
         svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="char-a"><circle cx="500" cy="1300" r="100"/></g></svg>'
         rig = animate.Rig(svg)
