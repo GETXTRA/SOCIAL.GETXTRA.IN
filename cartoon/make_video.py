@@ -288,16 +288,39 @@ def build_srt(narrations: list[str], durations: list[float]) -> str:
     return "\n".join(lines)
 
 
-def final_args(joined: Path, srt: Path, music: Path | None, out: Path) -> list[str]:
-    style = "FontName=Noto Sans Devanagari,FontSize=13,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=2,Shadow=1,MarginV=70,Alignment=2"
-    sub = str(srt).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
+def ass_time(t: float) -> str:
+    cs = int(round(t * 100))
+    return f"{cs // 360000}:{cs // 6000 % 60:02}:{cs // 100 % 60:02}.{cs % 100:02}"
+
+
+def build_ass(srt: str) -> str:
+    """ASS version of the subtitles (styled, rendered with complex shaping for Hindi)."""
+    events = []
+    for block in re.split(r"\n\s*\n", srt.strip()):
+        lines = block.strip().split("\n")
+        if len(lines) < 3 or "-->" not in lines[1]:
+            continue
+        a, b = [x.strip() for x in lines[1].split("-->")]
+        sec = lambda v: int(v[0:2]) * 3600 + int(v[3:5]) * 60 + int(v[6:8]) + int(v[9:12]) / 1000
+        text = " ".join(lines[2:]).replace("{", "(").replace("}", ")")
+        events.append(f"Dialogue: 0,{ass_time(sec(a))},{ass_time(sec(b))},Main,,0,0,0,,{text}")
+    return (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {W}\nPlayResY: {H}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n"
+            "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, "
+            "ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+            "Style: Main,Noto Sans Devanagari,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,3,2,80,80,330,1\n\n"
+            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + "\n".join(events) + "\n")
+
+
+def final_args(joined: Path, ass: Path, music: Path | None, out: Path) -> list[str]:
+    sub = str(ass).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
     cmd = ["ffmpeg", "-y", "-i", str(joined)]
     if music:
         cmd += ["-stream_loop", "-1", "-i", str(music)]
         audio = "[0:a]volume=1.0[v0];[1:a]volume=0.12[m];[v0][m]amix=inputs=2:duration=first:normalize=0[a]"
     else:
         audio = "[0:a]anull[a]"
-    return cmd + ["-filter_complex", f"[0:v]subtitles='{sub}':force_style='{style}'[v];{audio}",
+    # shaping=complex: HarfBuzz joins Devanagari conjuncts (क्ष, श्य) correctly.
+    return cmd + ["-filter_complex", f"[0:v]ass='{sub}':shaping=complex[v];{audio}",
                   "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "21",
                   "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", "-shortest", str(out)]
 
@@ -315,9 +338,11 @@ def assemble(images: list[Path], voices: list[Path], narrations: list[str], work
     listing.write_text("".join(f"file '{c.name}'\n" for c in clips))
     joined = work / "joined.mp4"
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(joined)])
-    srt = work / "subtitles.srt"
-    srt.write_text(build_srt(narrations, durs), encoding="utf-8")
-    run(final_args(joined, srt, music, out))
+    srt_text = build_srt(narrations, durs)
+    (work / "subtitles.srt").write_text(srt_text, encoding="utf-8")
+    ass = work / "subtitles.ass"
+    ass.write_text(build_ass(srt_text), encoding="utf-8")
+    run(final_args(joined, ass, music, out))
     return sum(durs)
 
 

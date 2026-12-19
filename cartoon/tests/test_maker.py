@@ -94,6 +94,13 @@ class MakerTest(unittest.TestCase):
         self.assertEqual(mv.subtitle_chunks("a b c d e f g h i"), ["a b c d e f g h i"])
         self.assertEqual(mv.subtitle_chunks("a b c d e f g h i j"), ["a b c d e f g", "h i j"])
 
+    def test_ass_subtitles_use_complex_shaping(self):
+        ass = mv.build_ass(mv.build_srt(["यह परीक्षण {दृश्य}"], [3.0]))
+        self.assertIn("Dialogue: 0,0:00:00.00,0:00:02.50,Main,,0,0,0,,यह परीक्षण (दृश्य)", ass)
+        self.assertIn("Style: Main,Noto Sans Devanagari,72", ass)
+        cmd = " ".join(mv.final_args(Path("/tmp/j.mp4"), Path("/tmp/s.ass"), None, Path("o.mp4")))
+        self.assertIn("ass='/tmp/s.ass':shaping=complex", cmd)
+
     def test_scene_animation_varies(self):
         a = " ".join(mv.scene_args(Path("i.png"), Path("v.wav"), 4.0, 0, Path("o.mp4")))
         b = " ".join(mv.scene_args(Path("i.png"), Path("v.wav"), 4.0, 2, Path("o.mp4")))
