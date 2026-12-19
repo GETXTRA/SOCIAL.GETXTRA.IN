@@ -265,7 +265,10 @@ def srt_time(t: float) -> str:
 
 def subtitle_chunks(text: str, max_words: int = 7) -> list[str]:
     words = text.split()
-    return [" ".join(words[i:i + max_words]) for i in range(0, len(words), max_words)] or [text]
+    chunks = [words[i:i + max_words] for i in range(0, len(words), max_words)]
+    if len(chunks) > 1 and len(chunks[-1]) < 3:  # no tiny leftover line flashing on screen
+        chunks[-2] += chunks.pop()
+    return [" ".join(c) for c in chunks] or [text]
 
 
 def build_srt(narrations: list[str], durations: list[float]) -> str:
@@ -393,6 +396,8 @@ def main(argv: list[str] | None = None) -> int:
     (out / "caption.txt").write_text(caption + "\n", encoding="utf-8")
     (out / "story.json").write_text(json.dumps({**story, "written_by": source, "seconds": round(total, 1)}, ensure_ascii=False, indent=2), encoding="utf-8")
     shutil.copy(work / "subtitles.srt", out / "subtitles.srt")
+    if a.selftest:  # a frame of the finished video, to check subtitles and fonts
+        run(["ffmpeg", "-y", "-ss", "1", "-i", str(video), "-frames:v", "1", str(out / "preview.jpg")])
     shutil.rmtree(work, ignore_errors=True)
 
     log(f"done: {video} ({total:.0f}s, {video.stat().st_size / 1e6:.1f} MB)")

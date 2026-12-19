@@ -91,7 +91,8 @@ class MakerTest(unittest.TestCase):
         srt = mv.build_srt(["one two three", "four"], [3.0, 2.0])
         self.assertIn("00:00:00,000 --> 00:00:02,500\none two three", srt)
         self.assertIn("00:00:03,000 --> 00:00:04,500\nfour", srt)
-        self.assertEqual(mv.subtitle_chunks("a b c d e f g h i"), ["a b c d e f g", "h i"])
+        self.assertEqual(mv.subtitle_chunks("a b c d e f g h i"), ["a b c d e f g h i"])
+        self.assertEqual(mv.subtitle_chunks("a b c d e f g h i j"), ["a b c d e f g", "h i j"])
 
     def test_scene_animation_varies(self):
         a = " ".join(mv.scene_args(Path("i.png"), Path("v.wav"), 4.0, 0, Path("o.mp4")))
