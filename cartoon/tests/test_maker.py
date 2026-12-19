@@ -42,6 +42,19 @@ class MakerTest(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], ["/usr/bin/kiro-cli", "chat", "--v3", "--no-interactive", "--trust-tools="])
         self.assertIn("Devanagari", run.call_args.kwargs["input"], "hinglish asks for a Devanagari voice line")
 
+    def test_key_is_trimmed_and_403_is_explained(self):
+        denied = mock.Mock(returncode=1, stdout="", stderr='HTTP 403 {"__type":"com.amazon.kiro.runtimeservice#AccessDeniedException","message":"The bearer token included in the request is invalid."}')
+        with mock.patch.dict(os.environ, {"KIRO_API_KEY": " ksk_abc\n"}), \
+             mock.patch.object(mv, "kiro_binary", return_value="/usr/bin/kiro-cli"), \
+             mock.patch.object(mv.subprocess, "run", return_value=denied) as run:
+            with self.assertRaisesRegex(mv.MakerError, "Kiro rejected the API key"):
+                mv.kiro("hi")
+        self.assertEqual(run.call_args.kwargs["env"]["KIRO_API_KEY"], "ksk_abc")
+        self.assertEqual(run.call_count, 1, "no retries on an invalid key")
+        with mock.patch.dict(os.environ, {"KIRO_API_KEY": "sk-openai"}), mock.patch.object(mv, "kiro_binary", return_value="/usr/bin/kiro-cli"):
+            with self.assertRaisesRegex(mv.MakerError, "ksk_"):
+                mv.kiro("hi")
+
     def test_missing_kiro_key_is_explained(self):
         with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(mv, "kiro_binary", return_value="/usr/bin/kiro-cli"):
             with self.assertRaisesRegex(mv.MakerError, "KIRO_API_KEY"):

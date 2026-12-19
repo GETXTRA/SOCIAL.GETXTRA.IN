@@ -77,18 +77,25 @@ def kiro(prompt: str, timeout: int = 420) -> str:
     binary = kiro_binary()
     if not binary:
         raise MakerError("Kiro CLI is not installed.")
-    if not os.environ.get("KIRO_API_KEY"):
+    key = re.sub(r"\s+", "", os.environ.get("KIRO_API_KEY", "")).strip("\"'")  # pasted keys often carry spaces or quotes
+    if not key:
         raise MakerError("KIRO_API_KEY is missing. Add it in GitHub → Settings → Secrets and variables → Actions.")
+    if not key.startswith("ksk_"):
+        raise MakerError("KIRO_API_KEY does not look like a Kiro API key (it should start with ksk_). Create one at app.kiro.dev → API Keys.")
     work = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "kiro-work"
     work.mkdir(parents=True, exist_ok=True)  # empty folder: nothing for the agent to read or change
     full = prompt + "\n\nReply with the requested content only. Do not use tools, read files or run commands."
     for attempt in range(3):
         r = subprocess.run([binary, "chat", "--v3", "--no-interactive", "--trust-tools="], input=full, text=True,
-                           capture_output=True, cwd=work, timeout=timeout, env={**os.environ, "NO_COLOR": "1", "TERM": "dumb"})
+                           capture_output=True, cwd=work, timeout=timeout, env={**os.environ, "KIRO_API_KEY": key, "NO_COLOR": "1", "TERM": "dumb"})
         out = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", r.stdout or "")
         if r.returncode == 0 and out.strip():
             return out
         err = (r.stderr or r.stdout or "").strip()[-400:]
+        if re.search(r"(AccessDenied|token included in the request is invalid|401|403)", err):
+            raise MakerError("Kiro rejected the API key (HTTP 403: invalid token). Create a new key at app.kiro.dev → API Keys, "
+                             "then update the KIRO_API_KEY secret (Settings → Secrets and variables → Actions). "
+                             "The key must be from a Pro, Pro+ or Power plan, and on a company plan the admin must allow API keys.")
         if attempt < 2 and re.search(r"(rate|throttl|timeout|temporar|try again|50\d)", err, re.I):
             time.sleep(20 * (attempt + 1))
             continue
