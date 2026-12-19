@@ -1,35 +1,39 @@
-# Auto Cartoon Video Maker
+# Auto Cartoon Video Maker (Kiro)
 
-Topic do, aur GitHub apne aap 9:16 cartoon video bana dega (YouTube Shorts / Instagram Reels).
+Topic do, aur GitHub apne aap 9:16 cartoon video bana dega (YouTube Shorts / Instagram Reels). Sirf **Kiro API key** chahiye.
 
-1. **Kahani:** Kiro (agar `KIRO_API_KEY` secret ho), warna Gemini.
-2. **Cartoon images:** Gemini. Pehli image ka character har scene mein same rakha jaata hai.
-3. **Awaaz:** Gemini TTS (Hindi, Hinglish ya English).
-4. **Video:** ffmpeg: zoom/pan animation, fade transitions, subtitles, optional music.
+1. **Kahani:** Kiro likhta hai (scenes, narration, caption, hashtags).
+2. **Cartoon chitra:** Kiro har scene SVG drawing ke roop mein banata hai. Pehle scene ka character design har scene mein dobara use hota hai.
+3. **Awaaz:** Piper, ek free open-source awaaz program jo GitHub par hi chalta hai (Hindi female/male, English). Koi key nahi lagti.
+4. **Video:** ffmpeg zoom/pan animation, fade transitions, Hindi subtitles aur optional music jodta hai.
 
 ## Ek baar setup
 
-GitHub → repo → **Settings → Secrets and variables → Actions → New repository secret**:
+GitHub → repo → **Settings → Secrets and variables → Actions → New repository secret**
 
-| Name | Value | Zaroori? |
-|---|---|---|
-| `GEMINI_API_KEY` | aistudio.google.com/apikey se | Haan |
-| `KIRO_API_KEY` | app.kiro.dev → API Keys (`ksk_…`) | Nahi (kahani Kiro se likhwani ho to) |
-
-Image banane ke liye Google AI Studio key par billing chalu karni pad sakti hai.
+- Name: `KIRO_API_KEY`
+- Value: app.kiro.dev → **API Keys** se banayi `ksk_…` key (Kiro Pro ya usse upar ka plan chahiye)
 
 ## Video banana
 
 **Actions → Cartoon video → Run workflow** → topic likho → **Run workflow**.
-5–10 minute baad run kholo → **Artifacts → cartoon-video** download karo. Usme:
-`video.mp4`, `thumbnail.jpg`, `caption.txt` (caption + hashtags), `subtitles.srt`, `story.json`.
+10–20 minute baad run kholo → **Artifacts → cartoon-video** download karo. Usme:
+
+- `video.mp4`
+- `thumbnail.jpg`
+- `caption.txt` (caption + hashtags)
+- `subtitles.srt`
+- `story.json`
+- `scenes/*.svg` (drawings, edit bhi kar sakte ho)
 
 ## Roz apne aap
 
 `cartoon/topics.txt` mein topics likho aur `.github/workflows/cartoon-video.yml` mein `schedule:` wali do lines se `#` hata do.
 
-## Kharcha (andaza)
+## Kharcha
 
-GitHub: private repo mein 2000 minute/mahina free (ek video ≈ 4–6 minute), public repo mein free.
-Gemini: ek video = 1 text call + 6 images + 6 voice calls. Google ki current pricing dekho.
-Kiro: aapke Kiro plan ke credits.
+- **GitHub:** private repo mein 2000 minute/mahina free, public repo mein free.
+- **Kiro:** ek video = 1 kahani + har scene ki 1 drawing (6 scenes = 7 Kiro calls) aapke Kiro credits se.
+- **Piper aur ffmpeg:** free.
+
+Optional: `GEMINI_API_KEY` secret ho to `ART=gemini` se photo jaisi images bhi ban sakti hain.

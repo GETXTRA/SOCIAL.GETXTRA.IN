@@ -1,12 +1,13 @@
 name: Cartoon video
 
-# Actions → "Cartoon video" → Run workflow → enter a topic → Run.
-# The finished video is under the run's Artifacts ("cartoon-video").
+# Actions → "Cartoon video" → Run workflow → topic → Run.
+# Video: open the run → Artifacts → "cartoon-video".
+# Needs only the KIRO_API_KEY secret (Kiro writes the story and draws every scene).
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: "Kahani ka topic (e.g. Pyasa kauwa, Chalak lomdi aur kauwa)"
+        description: "Kahani ka topic (e.g. Pyasa kauwa, Chalak lomdi aur angoor)"
         required: true
       language:
         description: "Language"
@@ -14,18 +15,18 @@ on:
         options: [hindi, hinglish, english]
         default: hindi
       scenes:
-        description: "Scenes (3-12; 6 ≈ 40-60 seconds)"
+        description: "Scenes (3-10; 6 ≈ 40-60 seconds)"
         default: "6"
       voice:
         description: "Voice"
         type: choice
-        options: [Kore, Puck, Aoede, Charon, Leda, Fenrir]
-        default: Kore
+        options: [female, male]
+        default: female
       style:
         description: "Art style (optional)"
         required: false
-  # Daily video from cartoon/topics.txt (one topic per line, used in turn).
-  # Remove the # from the next two lines to turn it on (time is UTC; 03:30 UTC = 9:00 IST).
+  # Daily video from cartoon/topics.txt. Remove the # from the next two lines to turn it on
+  # (time is UTC; 03:30 UTC = 9:00 IST).
   # schedule:
   #   - cron: "30 3 * * *"
   push:
@@ -35,60 +36,71 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: cartoon-video-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: false
-
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install ffmpeg and Hindi fonts
+      - name: Install ffmpeg, SVG renderer, Hindi fonts and Piper voice
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
-          ffmpeg -version | head -1
+          sudo apt-get install -y -qq ffmpeg librsvg2-bin fonts-noto-core espeak-ng > /dev/null
+          pip install -q piper-tts
+          ffmpeg -version | head -1; rsvg-convert --version
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/piper-voices
+          key: piper-voices-v1
 
       - name: Tests
         run: cd cartoon && python3 -m unittest discover -s tests
 
-      - name: Install Kiro CLI (only if KIRO_API_KEY is set)
+      - name: Install Kiro CLI
+        if: github.event_name != 'push'
         env:
           KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
         run: |
-          if [ -z "$KIRO_API_KEY" ] || [ "${{ github.event_name }}" = "push" ]; then echo "Kiro skipped"; exit 0; fi
-          curl -fsSL https://cli.kiro.dev/install | bash || { echo "::warning::Kiro CLI install failed; Gemini will write the story"; exit 0; }
+          if [ -z "$KIRO_API_KEY" ]; then echo "::error::Add the KIRO_API_KEY secret: Settings → Secrets and variables → Actions → New repository secret"; exit 1; fi
+          curl -fsSL https://cli.kiro.dev/install | bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Check Kiro login
+        if: github.event_name != 'push'
+        env:
+          KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+        run: kiro-cli whoami || true
 
       - name: Pick today's topic (scheduled runs)
         if: github.event_name == 'schedule'
         run: |
           mapfile -t topics < <(grep -v '^\s*#' cartoon/topics.txt | sed '/^\s*$/d')
-          echo "TOPIC=${topics[$(( $(date +%j) % ${#topics[@]} ))]}" >> "$GITHUB_ENV"
+          echo "TOPIC=${topics[$(( 10#$(date +%j) % ${#topics[@]} ))]}" >> "$GITHUB_ENV"
 
       - name: Make the video
         if: github.event_name != 'push'
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           INPUT_TOPIC: ${{ inputs.topic }}
           LANGUAGE: ${{ inputs.language || 'hindi' }}
           SCENES: ${{ inputs.scenes || '6' }}
-          VOICE: ${{ inputs.voice || 'Kore' }}
+          VOICE: ${{ inputs.voice || 'female' }}
           STYLE: ${{ inputs.style }}
         run: |
           export TOPIC="${INPUT_TOPIC:-$TOPIC}"
           python3 cartoon/make_video.py --out out
 
-      - name: Pipeline self-test (no API calls)
+      - name: Pipeline self-test (no Kiro call)
         if: github.event_name == 'push'
         run: python3 cartoon/make_video.py --selftest --out out
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ${{ github.event_name == 'push' && 'selftest-video' || 'cartoon-video' }}
           path: out/
+          if-no-files-found: ignore
           retention-days: 30
