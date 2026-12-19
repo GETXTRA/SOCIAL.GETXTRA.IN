@@ -267,7 +267,8 @@ def subtitle_chunks(text: str, max_words: int = 7) -> list[str]:
     words = text.split()
     chunks = [words[i:i + max_words] for i in range(0, len(words), max_words)]
     if len(chunks) > 1 and len(chunks[-1]) < 3:  # no tiny leftover line flashing on screen
-        chunks[-2] += chunks.pop()
+        last = chunks.pop()
+        chunks[-1] += last
     return [" ".join(c) for c in chunks] or [text]
 
 
